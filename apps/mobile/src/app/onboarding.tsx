@@ -7,7 +7,7 @@ import { prefs } from '@/lib/storage'
 import { Banner, Button, Card, ClusterBadge, Screen, Text } from '@/ui/components'
 import { color, space } from '@/ui/theme'
 
-const POINTS: Array<{ icon: any; title: string; body: string }> = [
+const POINTS: { icon: any; title: string; body: string }[] = [
   { icon: 'lock-closed-outline', title: 'Nomi never holds your funds', body: 'Your wallet keeps your keys. Nomi never asks for a seed phrase or private key.' },
   { icon: 'finger-print-outline', title: 'You approve every payment', body: 'Scanning an invoice never moves money. Your wallet asks you to authorize each transaction.' },
   { icon: 'options-outline', title: 'Your rules decide what is spent', body: 'Protect balances, exclude tokens and set limits. Nomi will not override them.' },

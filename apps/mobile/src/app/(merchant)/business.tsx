@@ -1,30 +1,30 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { useEffect, useState } from 'react'
-import { api } from '@/lib/api'
+import { useState } from 'react'
+import { api, type MerchantRecord } from '@/lib/api'
 import { shortAddr, when } from '@/lib/format'
 import { useSession } from '@/lib/session'
-import { Banner, Button, Card, ErrorView, Field, Header, Row, Screen, Section, Text } from '@/ui/components'
+import { Banner, Button, Card, ErrorView, Field, Header, Loading, Row, Screen, Section, Text } from '@/ui/components'
 import { color } from '@/ui/theme'
 
 export default function Business() {
+  const q = useQuery({ queryKey: ['merchant'], queryFn: api.merchant })
+  if (q.isLoading) return <Screen><Loading label="Loading business settings" /></Screen>
+  if (q.error) return <Screen><ErrorView error={q.error} onRetry={() => void q.refetch()} /></Screen>
+  const m = q.data!.merchant
+  return <BusinessForm key={`${m.businessName}|${m.webhookUrl}|${m.wallet?.id}`} merchant={m} />
+}
+
+function BusinessForm({ merchant }: { merchant: MerchantRecord }) {
   const s = useSession()
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['merchant'], queryFn: api.merchant })
   const notes = useQuery({ queryKey: ['notifications'], queryFn: api.notifications })
-  const [name, setName] = useState('')
-  const [desc, setDesc] = useState('')
-  const [webhook, setWebhook] = useState('')
+  const [name, setName] = useState(merchant.businessName)
+  const [desc, setDesc] = useState(merchant.businessDescription)
+  const [webhook, setWebhook] = useState(merchant.webhookUrl ?? '')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [msg, setMsg] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!q.data) return
-    setName(q.data.merchant.businessName)
-    setDesc(q.data.merchant.businessDescription)
-    setWebhook(q.data.merchant.webhookUrl ?? '')
-  }, [q.data])
 
   const run = async (k: string, fn: () => Promise<unknown>, done: string) => {
     setBusy(k)
@@ -42,7 +42,7 @@ export default function Business() {
     }
   }
 
-  const m = q.data?.merchant
+  const m = merchant
   return (
     <Screen>
       <Header title="Business settings" />

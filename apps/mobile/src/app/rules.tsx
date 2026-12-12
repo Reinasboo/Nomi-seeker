@@ -2,7 +2,7 @@ import type { SpendingProfile, SpendingRule, SpendingStrategy } from '@nomi/shar
 import { fromBaseUnits, NATIVE_SOL_MINT, toBaseUnits, usdcMint } from '@nomi/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { api } from '@/lib/api'
 import { amount, tokenLabel } from '@/lib/format'
@@ -10,7 +10,7 @@ import { useSession } from '@/lib/session'
 import { Banner, Button, Card, ErrorView, Field, Header, IconButton, Loading, Screen, Section, Text, ToggleRow } from '@/ui/components'
 import { color, space } from '@/ui/theme'
 
-const STRATEGIES: Array<{ value: SpendingStrategy; label: string; body: string }> = [
+const STRATEGIES: { value: SpendingStrategy; label: string; body: string }[] = [
   { value: 'STABLECOINS_FIRST', label: 'Stablecoins first', body: 'Use stablecoins above your reserves before volatile assets.' },
   { value: 'LOWEST_COST', label: 'Lowest cost', body: 'Minimize estimated swap and network costs within your rules.' },
   { value: 'PRESERVE_SELECTED', label: 'Preserve selected', body: 'Assets with reserve or limit rules are used last.' },
@@ -20,34 +20,29 @@ const STRATEGIES: Array<{ value: SpendingStrategy; label: string; body: string }
 const rid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`
 
 export default function Rules() {
+  const profiles = useQuery({ queryKey: ['profiles'], queryFn: api.profiles })
+  const [saved, setSaved] = useState(false)
+  const active = profiles.data?.profiles.find((p) => p.isActive)
+  if (profiles.error) return <Screen><ErrorView error={profiles.error} onRetry={() => void profiles.refetch()} /></Screen>
+  if (profiles.isLoading || !active) return <Screen><Loading label="Loading your rules" /></Screen>
+  // Keyed by profile version: after saving, the form re-initializes from the stored profile.
+  return <RulesForm key={active.version} active={active} saved={saved} onSaved={() => setSaved(true)} />
+}
+
+function RulesForm({ active, saved, onSaved }: { active: SpendingProfile; saved: boolean; onSaved: () => void }) {
   const s = useSession()
   const qc = useQueryClient()
   const cluster = s.config?.cluster ?? 'devnet'
   const USDC = usdcMint(cluster)
-  const profiles = useQuery({ queryKey: ['profiles'], queryFn: api.profiles })
   const balances = useQuery({ queryKey: ['balances', s.wallet], queryFn: () => api.balances(s.wallet!), enabled: !!s.wallet })
-  const active = profiles.data?.profiles.find((p) => p.isActive)
-  const [draft, setDraft] = useState<SpendingProfile | null>(null)
-  const [minSol, setMinSol] = useState('')
-  const [minUsdc, setMinUsdc] = useState('')
-  const [minLiq, setMinLiq] = useState('')
-  const [maxAge, setMaxAge] = useState('')
+  const r0 = (t: string, mint?: string) => active.rules.find((x) => x.type === t && (!mint || (x as any).mint === mint) && x.enabled) as any
+  const [draft, setDraft] = useState<SpendingProfile>(active)
+  const [minSol, setMinSol] = useState(() => (r0('MIN_RESERVE', NATIVE_SOL_MINT) ? fromBaseUnits(BigInt(r0('MIN_RESERVE', NATIVE_SOL_MINT).amount), 9) : ''))
+  const [minUsdc, setMinUsdc] = useState(() => (r0('MIN_RESERVE', USDC) ? fromBaseUnits(BigInt(r0('MIN_RESERVE', USDC).amount), 6) : ''))
+  const [minLiq, setMinLiq] = useState(() => r0('MIN_LIQUIDITY_USD')?.amountUsd ?? '')
+  const [maxAge, setMaxAge] = useState(() => (r0('MAX_DATA_AGE_SECONDS') ? String(r0('MAX_DATA_AGE_SECONDS').seconds) : ''))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [saved, setSaved] = useState(false)
-
-  useEffect(() => {
-    if (!active || draft) return
-    setDraft(active)
-    const r = (t: string, mint?: string) => active.rules.find((x) => x.type === t && (!mint || (x as any).mint === mint) && x.enabled) as any
-    setMinSol(r('MIN_RESERVE', NATIVE_SOL_MINT) ? fromBaseUnits(BigInt(r('MIN_RESERVE', NATIVE_SOL_MINT).amount), 9) : '')
-    setMinUsdc(r('MIN_RESERVE', USDC) ? fromBaseUnits(BigInt(r('MIN_RESERVE', USDC).amount), 6) : '')
-    setMinLiq(r('MIN_LIQUIDITY_USD')?.amountUsd ?? '')
-    setMaxAge(r('MAX_DATA_AGE_SECONDS') ? String(r('MAX_DATA_AGE_SECONDS').seconds) : '')
-  }, [active, draft, USDC])
-
-  if (profiles.isLoading || !draft) return <Screen><Loading label="Loading your rules" /></Screen>
-  if (profiles.error) return <Screen><ErrorView error={profiles.error} /></Screen>
 
   const has = (type: SpendingRule['type'], mint: string) => draft.rules.some((r) => r.type === type && (r as any).mint === mint && r.enabled)
   const toggleMintRule = (type: 'NEVER_SPEND' | 'REQUIRE_CONFIRMATION' | 'SPEND_FIRST', mint: string, on: boolean) =>
@@ -56,9 +51,8 @@ export default function Rules() {
   const save = async () => {
     setSaving(true)
     setError(null)
-    setSaved(false)
     try {
-      let rules = draft.rules.filter((r) => !(r.type === 'MIN_RESERVE' && (r.mint === NATIVE_SOL_MINT || r.mint === USDC)) && r.type !== 'MIN_LIQUIDITY_USD' && r.type !== 'MAX_DATA_AGE_SECONDS')
+      const rules = draft.rules.filter((r) => !(r.type === 'MIN_RESERVE' && (r.mint === NATIVE_SOL_MINT || r.mint === USDC)) && r.type !== 'MIN_LIQUIDITY_USD' && r.type !== 'MAX_DATA_AGE_SECONDS')
       if (minSol.trim()) rules.push({ id: 'min-sol', type: 'MIN_RESERVE', mint: NATIVE_SOL_MINT, amount: toBaseUnits(minSol.trim(), 9).toString(), enabled: true })
       if (minUsdc.trim()) rules.push({ id: 'min-usdc', type: 'MIN_RESERVE', mint: USDC, amount: toBaseUnits(minUsdc.trim(), 6).toString(), enabled: true })
       if (minLiq.trim()) rules.push({ id: 'min-liq', type: 'MIN_LIQUIDITY_USD', amountUsd: minLiq.trim(), enabled: true })
@@ -74,9 +68,8 @@ export default function Rules() {
         preferFewerConversions: draft.preferFewerConversions,
         rules,
       })
+      onSaved()
       await qc.invalidateQueries()
-      setDraft(null)
-      setSaved(true)
     } catch (e) {
       setError(e)
     } finally {

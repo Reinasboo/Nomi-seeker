@@ -221,7 +221,7 @@ export function ToggleRow({ label, sub, value, onValueChange }: { label: string;
   )
 }
 
-export function Segmented<T extends string>({ options, value, onChange }: { options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <View style={styles.segmented} accessibilityRole="tablist">
       {options.map((o) => {

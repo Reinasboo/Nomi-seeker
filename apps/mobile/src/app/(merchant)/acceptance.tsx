@@ -1,34 +1,28 @@
+import type { MerchantAcceptancePolicy } from '@nomi/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '@/lib/api'
 import { Banner, Button, Card, ErrorView, Field, Header, Loading, Row, Screen, Section, Text } from '@/ui/components'
 import { color } from '@/ui/theme'
 
 export default function Acceptance() {
-  const qc = useQueryClient()
   const q = useQuery({ queryKey: ['merchant'], queryFn: api.merchant })
-  const [liq, setLiq] = useState('')
-  const [impact, setImpact] = useState('')
-  const [slip, setSlip] = useState('')
-  const [accepted, setAccepted] = useState('')
-  const [maxUsd, setMaxUsd] = useState('')
+  if (q.isLoading) return <Screen><Loading label="Loading rules" /></Screen>
+  if (q.error) return <Screen><ErrorView error={q.error} /></Screen>
+  // Keyed by policy version so the form re-initializes from the saved policy after each change.
+  return <AcceptanceForm key={q.data!.acceptance.version} a={q.data!.acceptance} />
+}
+
+function AcceptanceForm({ a }: { a: MerchantAcceptancePolicy }) {
+  const qc = useQueryClient()
+  const [liq, setLiq] = useState(a.minLiquidityUsd)
+  const [impact, setImpact] = useState(String(a.maxPriceImpactBps))
+  const [slip, setSlip] = useState(String(a.maxSlippageBps))
+  const [accepted, setAccepted] = useState(a.acceptedMints.join('\n'))
+  const [maxUsd, setMaxUsd] = useState(a.maxInvoiceUsd ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [saved, setSaved] = useState(false)
-
-  useEffect(() => {
-    const a = q.data?.acceptance
-    if (!a) return
-    setLiq(a.minLiquidityUsd)
-    setImpact(String(a.maxPriceImpactBps))
-    setSlip(String(a.maxSlippageBps))
-    setAccepted(a.acceptedMints.join('\n'))
-    setMaxUsd(a.maxInvoiceUsd ?? '')
-  }, [q.data])
-
-  if (q.isLoading) return <Screen><Loading label="Loading rules" /></Screen>
-  if (q.error) return <Screen><ErrorView error={q.error} /></Screen>
-  const a = q.data!.acceptance
 
   const save = async () => {
     setBusy(true)

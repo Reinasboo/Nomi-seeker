@@ -57,7 +57,7 @@ export interface PublicIntent {
 export interface ValidatedTransaction {
   wireBase64: string
   expected: Record<string, unknown>
-  validation: { instructionCount: number; programs: string[]; signers: string[]; settlementTransfer: { from: string; to: string; amount: string } | null; swaps: Array<{ inAmount: string; minimumOutput: string; slippageBps: number }>; computeUnitLimit: number | null; computeUnitPriceMicroLamports: string | null; sizeBytes: number }
+  validation: { instructionCount: number; programs: string[]; signers: string[]; settlementTransfer: { from: string; to: string; amount: string } | null; swaps: { inAmount: string; minimumOutput: string; slippageBps: number }[]; computeUnitLimit: number | null; computeUnitPriceMicroLamports: string | null; sizeBytes: number }
   simulation: { ok: boolean; unitsConsumed: number | null; merchantDelta: string }
   lastValidBlockHeight: string
   sizeBytes: number
@@ -87,10 +87,10 @@ export const api = {
   verify: (address: string, message: string, signature: string) => req<{ token: string; userId: string; wallet: string }>('POST', '/auth/verify', { address, message, signature }),
   profile: () => req<{ user: { id: string; email: string | null }; wallet: string; merchant: MerchantRecord | null; roles: string[] }>('GET', '/profile'),
 
-  balances: (address: string) => req<{ snapshot: { slot: string; fetchedAt: string }; balances: Balance[]; ignored: Array<{ mint: string; amount: string; reason: string }>; profileVersion: number }>('GET', `/wallet/${address}/balances`),
-  assets: (address: string) => req<{ assets: Array<{ holding: TokenHolding; decision: AssetDecision; market: MarketObservation | null }>; attribution: string }>('GET', `/wallet/${address}/assets`),
+  balances: (address: string) => req<{ snapshot: { slot: string; fetchedAt: string }; balances: Balance[]; ignored: { mint: string; amount: string; reason: string }[]; profileVersion: number }>('GET', `/wallet/${address}/balances`),
+  assets: (address: string) => req<{ assets: { holding: TokenHolding; decision: AssetDecision; market: MarketObservation | null }[]; attribution: string }>('GET', `/wallet/${address}/assets`),
 
-  profiles: () => req<{ profiles: Array<SpendingProfile & { isActive: boolean }> }>('GET', '/spending-profiles'),
+  profiles: () => req<{ profiles: (SpendingProfile & { isActive: boolean })[] }>('GET', '/spending-profiles'),
   updateProfile: (id: string, patch: Partial<SpendingProfile>) => req<{ profile: SpendingProfile }>('PATCH', `/spending-profiles/${id}`, patch),
 
   publicInvoice: (reference: string) => req<{ invoice: Invoice; signatureVerification: { signed: boolean; result?: { valid: boolean; reason?: string } }; cluster: string }>('GET', `/public/invoices/${encodeURIComponent(reference)}`),
@@ -102,12 +102,12 @@ export const api = {
   payment: (id: string) => req<{ intent: PublicIntent; invoice: Invoice; plan: PaymentPlan | null; transaction: { signature: string; status: string; slot: string | null } | null; failure: unknown }>('GET', `/payments/${id}`),
   paymentStatus: (id: string) => req<{ intent: PublicIntent; transaction: { signature: string; status: string } | null }>('GET', `/payments/${id}/status`),
   receipt: (id: string) => req<{ receipt: PaymentReceipt }>('GET', `/payments/${id}/receipt`),
-  payments: () => req<{ payments: Array<{ id: string; state: PaymentState; created_at: string; invoice_reference: string; fiat_amount: string; fiat_currency: string; settlement_amount: string; merchant_name: string; signature: string | null; receipt_reference: string | null }> }>('GET', '/payments'),
+  payments: () => req<{ payments: { id: string; state: PaymentState; created_at: string; invoice_reference: string; fiat_amount: string; fiat_currency: string; settlement_amount: string; merchant_name: string; signature: string | null; receipt_reference: string | null }[] }>('GET', '/payments'),
 
   createMerchant: (businessName: string, businessDescription: string, walletProof: { address: string; message: string; signature: string }) => req<{ merchant: MerchantRecord }>('POST', '/merchant', { businessName, businessDescription, walletProof }),
   merchant: () => req<{ merchant: MerchantRecord; acceptance: MerchantAcceptancePolicy }>('GET', '/merchant'),
   dashboard: () =>
-    req<{ merchant: MerchantRecord; cluster: string; dashboard: { totalReceived: string; paymentsCompleted: number; pendingInvoices: number; expiredInvoices: number; cancelledInvoices: number; failedPayments: number; recent: Array<{ receipt_reference: string; settlement_amount: string; customer_wallet: string; verified_at: string; signature: string; invoice_reference: string; fiat_amount: string; fiat_currency: string }> } }>(
+    req<{ merchant: MerchantRecord; cluster: string; dashboard: { totalReceived: string; paymentsCompleted: number; pendingInvoices: number; expiredInvoices: number; cancelledInvoices: number; failedPayments: number; recent: { receipt_reference: string; settlement_amount: string; customer_wallet: string; verified_at: string; signature: string; invoice_reference: string; fiat_amount: string; fiat_currency: string }[] } }>(
       'GET',
       '/merchant/dashboard',
     ),
@@ -116,7 +116,7 @@ export const api = {
   createInvoice: (p: { amount: string; currency: 'USD' | 'EUR' | 'GBP'; description?: string; reference?: string; expiresInMinutes?: number }, idempotencyKey: string) =>
     req<{ invoice: Invoice; paymentUrl: string; qrPayload: string }>('POST', '/invoices', p, { idempotencyKey }),
   invoices: (status?: string) => req<{ invoices: Invoice[] }>('GET', `/invoices${status ? `?status=${status}` : ''}`),
-  invoice: (id: string) => req<{ invoice: Invoice; payments: Array<{ id: string; status: PaymentState; customer_wallet: string; updated_at: string; signature: string | null }>; paymentUrl: string; qrPayload: string }>('GET', `/invoices/${id}`),
+  invoice: (id: string) => req<{ invoice: Invoice; payments: { id: string; status: PaymentState; customer_wallet: string; updated_at: string; signature: string | null }[]; paymentUrl: string; qrPayload: string }>('GET', `/invoices/${id}`),
   cancelInvoice: (id: string) => req<{ invoice: Invoice }>('POST', `/invoices/${id}/cancel`, {}),
-  notifications: () => req<{ notifications: Array<{ id: string; kind: string; payload: any; created_at: string }> }>('GET', '/merchant/notifications'),
+  notifications: () => req<{ notifications: { id: string; kind: string; payload: any; created_at: string }[] }>('GET', '/merchant/notifications'),
 }

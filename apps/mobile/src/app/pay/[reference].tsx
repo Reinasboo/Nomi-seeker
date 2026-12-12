@@ -36,11 +36,11 @@ export default function Pay() {
   const [mode, setMode] = useState<Mode>('AUTO')
   const [selected, setSelected] = useState<string[]>([])
   const [confirmedWarning, setConfirmedWarning] = useState(false)
-  const [, tick] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const intentId = useRef<string | null>(resume ?? null)
 
   useEffect(() => {
-    const h = setInterval(() => tick((x) => x + 1), 1000)
+    const h = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(h)
   }, [])
 
@@ -165,8 +165,8 @@ export default function Pay() {
     if (step === 'final' && intent?.state === 'SETTLED') router.replace({ pathname: '/receipt/[intentId]', params: { intentId: intent.id } })
   }, [step, intent])
 
-  const expired = invoice ? Date.parse(invoice.expiresAt) <= Date.now() : false
-  const quoteLeft = plan ? timeLeft(plan.quoteExpiry) : ''
+  const expired = invoice ? Date.parse(invoice.expiresAt) <= now : false
+  const quoteLeft = plan ? timeLeft(plan.quoteExpiry, now) : ''
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
   if (!invoice) {
@@ -196,7 +196,7 @@ export default function Pay() {
       <Divider />
       <Row label="Merchant receives" value={`${amount(invoice.settlementAmount, invoice.settlementDecimals)} ${tokenLabel(cluster, invoice.settlementMint)}`} sub={`rate ${invoice.exchangeRate} ${invoice.fiatCurrency}/USDC · ${invoice.exchangeRateSource}`} />
       <Row label="Invoice" value={invoice.reference} />
-      <Row label="Expires in" value={expired ? 'Expired' : timeLeft(invoice.expiresAt)} />
+      <Row label="Expires in" value={expired ? 'Expired' : timeLeft(invoice.expiresAt, now)} />
       {sigCheck?.signed ? <Row label="Invoice signature" value={sigCheck.result?.valid ? 'Valid (Ed25519 + ML-DSA-65)' : `Invalid: ${sigCheck.result?.reason}`} /> : null}
     </Card>
   )
@@ -210,7 +210,7 @@ export default function Pay() {
           <Button label="Review payment" onPress={() => void review()} disabled={quoteLeft === 'expired'} />
         ) : step === 'approve' && plan && tx ? (
           <>
-            <Button label="Approve in wallet" icon="finger-print-outline" onPress={() => void approve()} disabled={(plan.requiresAdditionalConfirmation && !confirmedWarning) || quoteLeft === 'expired'} accessibilityHint="Opens your wallet to authorize this exact transaction" />
+            <Button label="Approve in wallet" icon="finger-print-outline" onPress={() => void approve()} disabled={(plan.requiresAdditionalConfirmation && !confirmedWarning) || quoteLeft === 'expired' || s.accountMismatch} accessibilityHint="Opens your wallet to authorize this exact transaction" />
             <Button label="Back to plan" variant="ghost" onPress={() => setStep('plan')} />
           </>
         ) : step === 'failure' ? (
@@ -225,6 +225,7 @@ export default function Pay() {
       {invoice.status !== 'OPEN' || expired ? <Banner tone="warning" title={`Invoice ${expired ? 'expired' : invoice.status.toLowerCase()}`} body="This invoice can no longer be paid." /> : null}
       {sigCheck?.signed && sigCheck.result?.valid === false ? <Banner tone="danger" title="Invoice signature invalid" body="The invoice record failed verification. Do not pay it." /> : null}
       {error ? <ErrorView error={error} /> : null}
+      {s.accountMismatch ? <Banner tone="danger" title="Wallet account changed" body="Your wallet switched accounts since you signed in. Sign in again before paying." /> : null}
 
       {step !== 'approve' ? invoiceCard : null}
 

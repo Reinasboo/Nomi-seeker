@@ -20,6 +20,8 @@ interface SessionState {
   /** Sign a merchant-wallet verification message with the connected wallet. */
   walletProof: () => Promise<{ address: string; message: string; signature: string }>
   refreshProfile: () => Promise<void>
+  /** The wallet app now exposes a different account than the signed-in one. */
+  accountMismatch: boolean
 }
 
 const Ctx = createContext<SessionState | null>(null)
@@ -114,16 +116,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRoleState(r)
   }, [])
 
-  // If the wallet app switched accounts, the session no longer matches: require a fresh sign-in.
-  useEffect(() => {
-    if (signedIn && mwa.account && wallet && String(mwa.account.address) !== wallet) {
-      void signOut()
-    }
-  }, [mwa.account, wallet, signedIn, signOut])
+  // If the wallet app switched accounts, the session no longer matches: payments are blocked until a fresh sign-in.
+  const accountMismatch = !!(signedIn && mwa.account && wallet && String(mwa.account.address) !== wallet)
 
   const value = useMemo(
-    () => ({ ready, config, configError, wallet, signedIn, merchant, role, setRole, signIn, signOut, walletProof, refreshProfile }),
-    [ready, config, configError, wallet, signedIn, merchant, role, setRole, signIn, signOut, walletProof, refreshProfile],
+    () => ({ ready, config, configError, wallet, signedIn, merchant, role, setRole, signIn, signOut, walletProof, refreshProfile, accountMismatch }),
+    [ready, config, configError, wallet, signedIn, merchant, role, setRole, signIn, signOut, walletProof, refreshProfile, accountMismatch],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

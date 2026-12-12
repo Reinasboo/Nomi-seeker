@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { api } from '@/lib/api'
 import { Banner, Button, Card, ErrorView, Field, Header, IconButton, Screen, Segmented, Text } from '@/ui/components'
 import { color } from '@/ui/theme'
@@ -15,14 +15,14 @@ export default function NewInvoice() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   // One idempotency key per form instance: a retried tap never creates a duplicate invoice.
-  const key = useRef(`inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
+  const [idemKey] = useState(() => `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
   const valid = /^\d{1,9}(\.\d{1,2})?$/.test(amountStr) && Number(amountStr) > 0
 
   const create = async () => {
     setBusy(true)
     setError(null)
     try {
-      const r = await api.createInvoice({ amount: amountStr, currency, description: description || undefined, reference: reference || undefined, expiresInMinutes: Number(expiry) || 15 }, key.current)
+      const r = await api.createInvoice({ amount: amountStr, currency, description: description || undefined, reference: reference || undefined, expiresInMinutes: Number(expiry) || 15 }, idemKey)
       router.replace({ pathname: '/merchant/invoice/[id]', params: { id: r.invoice.id } })
     } catch (e) {
       setError(e)

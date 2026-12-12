@@ -1,6 +1,13 @@
-# Nomi
+<p align="center"><img src="assets/brand/nomi-lockup-light.png" alt="nomi" width="420"></p>
 
-**Your wallet. Your rules. One payment.**
+<p align="center"><b>Your wallet. Your rules. One payment.</b></p>
+
+<p align="center">
+  <img src="docs/media/store/01-home.png" width="24%"> <img src="docs/media/store/02-payment-plan.png" width="24%"> <img src="docs/media/store/03-approve.png" width="24%"> <img src="docs/media/store/06-merchant-invoice.png" width="24%">
+</p>
+<p align="center"><sub>Design mockups of the app screens — see <a href="docs/media/README.md">docs/media</a>. Brand: <a href="docs/BRAND.md">docs/BRAND.md</a>.</sub></p>
+
+# Nomi
 
 Nomi is a portfolio-aware spending intelligence and payment execution layer for Solana, built as a native Android app for the Solana Seeker. A customer scans a merchant's invoice. Nomi reads their real wallet balances, applies their own spending rules, uses CoinGecko / GeckoTerminal market data to decide which assets are eligible, finds executable Jupiter routes, and composes **one atomic transaction** that the customer authorizes in their wallet. The merchant receives USDC; Nomi verifies settlement on-chain before issuing a receipt.
 
@@ -134,7 +141,7 @@ Non-custodial; server never signs for customers. Allow-list transaction validati
 
 ## Release
 
-Android release status, signing and dApp Store preparation: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Screenshots must be captured from a running device build and are not included yet (no fabricated mockups).
+Android release status, signing and dApp Store preparation: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Store images, feature graphic and social card are in [docs/media](docs/media/README.md) (design mockups of the real screens, clearly labelled). Real device screenshots: `scripts/capture-screenshots.sh`.
 
 ## Known limitations
 

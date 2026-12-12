@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useSession } from '@/lib/session'
 import { prefs } from '@/lib/storage'
+import { NomiMark, NomiWordmark } from '@/ui/brand'
 import { Banner, Button, Card, ClusterBadge, Screen, Text } from '@/ui/components'
 import { color, space } from '@/ui/theme'
 
@@ -47,7 +48,10 @@ export default function Onboarding() {
       }
     >
       <View style={{ gap: space.sm, paddingTop: space.xl }}>
-        <Text v="overline" c={color.accent}>Nomi</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.md, marginBottom: space.md }}>
+          <NomiMark size={44} />
+          <NomiWordmark height={30} />
+        </View>
         <Text v="display">Your wallet can do more than hold crypto.</Text>
         <Text v="body" c={color.muted}>Pay merchants with the assets you already own — built around your rules.</Text>
         {s.config ? <ClusterBadge cluster={s.config.cluster} /> : null}

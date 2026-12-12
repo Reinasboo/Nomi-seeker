@@ -113,7 +113,7 @@ Last updated 2026-12-12. Evidence references are files in this repo.
 | Installable APK | BLOCKED_EXTERNAL |
 | README | IMPLEMENTED |
 | .env.example | IMPLEMENTED |
-| Screenshots | BLOCKED_EXTERNAL (need running device) |
+| Screenshots | IMPLEMENTED (design mockups in docs/media) / BLOCKED_EXTERNAL (real device captures) |
 | Three-minute demo | IMPLEMENTED (script) / BLOCKED_EXTERNAL (recording) |
 | CoinGecko attribution | IMPLEMENTED |
 | Solana Mobile integration explanation | IMPLEMENTED (README) |

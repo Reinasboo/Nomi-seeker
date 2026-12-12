@@ -16,9 +16,11 @@
     "api:dev": "npm run dev -w @nomi/api",
     "api:start": "npm run start -w @nomi/api",
     "optimizer:compare": "tsx scripts/optimizer-comparison.ts",
-    "mobile:typecheck": "npm run typecheck -w @nomi/mobile"
+    "mobile:typecheck": "npm run typecheck -w @nomi/mobile",
+    "brand": "node scripts/brand/build-brand.mjs"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.0.0",
     "fast-check": "^4.11.0",
     "tsx": "^4.23.15",
@@ -31,5 +33,8 @@
   "allowScripts": {
     "esbuild@0.28.2": true
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "optionalDependencies": {
+    "@resvg/resvg-js-win32-x64-msvc": "^2.6.2"
+  }
 }

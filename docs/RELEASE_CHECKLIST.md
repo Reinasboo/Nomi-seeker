@@ -10,7 +10,7 @@
 - [ ] Release signing keystore — must be created by the team (`eas credentials` or `keytool`); never committed
 - [ ] `eas build -p android --profile production` (or local `./gradlew assembleRelease`) — BLOCKED here: no toolchain / disk
 - [ ] Install APK, test startup, wallet, payment (DEVICE_VALIDATION.md)
-- [ ] Replace template icons/splash with Nomi brand assets
+- [x] Replace template icons/splash with Nomi brand assets (`npm run brand`)
 
 ### Local release build (on a machine with the toolchain)
 ```bash
@@ -28,7 +28,8 @@ cd android && ./gradlew assembleRelease   # → app/build/outputs/apk/release/ap
 
 ## Solana dApp Store
 - [ ] Signed release APK
-- [ ] App icon (512×512), feature graphic, ≥4 real screenshots: wallet overview, spending rules, payment plan/basket breakdown, approval or receipt
+- [x] App icon (512×512), feature graphic 1024×500, 6 store images (design mockups) — `docs/media`
+- [ ] Real device screenshots (`scripts/capture-screenshots.sh`) if the store or judges require captures
 - [ ] Description, release notes, version info
 - [x] Draft privacy policy (`docs/PRIVACY_POLICY.md`) — must be reviewed and hosted
 - [ ] Permission disclosure (camera: QR only) and network disclosure (devnet build vs mainnet build)

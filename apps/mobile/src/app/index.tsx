@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useSession } from '@/lib/session'
 import { prefs } from '@/lib/storage'
+import { NomiMark } from '@/ui/brand'
 import { Loading } from '@/ui/components'
 import { color } from '@/ui/theme'
 
@@ -11,7 +12,8 @@ export default function Index() {
   const [now] = useState(() => Date.now())
   if (!s.ready) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.bg, justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: color.bg, justifyContent: 'center', alignItems: 'center' }}>
+        <NomiMark size={72} />
         <Loading label="Starting Nomi" />
       </View>
     )

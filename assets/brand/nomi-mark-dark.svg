@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><g transform="translate(0 0) scale(1)">
+    <defs><linearGradient id="fuse5" x1="0" y1="450" x2="0" y2="540" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7FE0B8" stop-opacity="0"/><stop offset="1" stop-color="#7FE0B8" stop-opacity="1"/></linearGradient></defs>
+    <path d="M362 740 V450 A150 150 0 0 1 662 450 V740" stroke="#2E9E78" stroke-width="30" fill="none"/><path d="M402 740 V450 A110 110 0 0 1 622 450 V740" stroke="#7FE0B8" stroke-width="30" fill="none"/><path d="M442 740 V450 A70 70 0 0 1 582 450 V740" stroke="#D5F6E8" stroke-width="30" fill="none"/>
+    <rect x="566.5" y="450" width="111" height="290" fill="url(#fuse5)"/>
+  </g></svg>

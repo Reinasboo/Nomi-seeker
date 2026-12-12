@@ -1,0 +1,42 @@
+import { z } from 'zod'
+
+/** Centralized, validated backend configuration. Secrets never leave the server. */
+const Env = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().default(8787),
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:8787'),
+  SOLANA_CLUSTER: z.enum(['devnet', 'mainnet-beta']).default('devnet'),
+  SOLANA_RPC_URL: z.string().url().optional(),
+  DATABASE_URL: z.string().optional(),
+  PGLITE_DATA_DIR: z.string().optional(),
+  SESSION_JWT_SECRET: z.string().min(32).optional(),
+  SUPABASE_JWT_SECRET: z.string().min(32).optional(),
+  COINGECKO_API_PLAN: z.enum(['public', 'demo', 'pro', 'analyst']).default('public'),
+  COINGECKO_API_KEY: z.string().optional(),
+  COINGECKO_API_BASE_URL: z.string().url().optional(),
+  MARKET_DATA_PROVIDER: z.enum(['coingecko', 'fixture']).default('coingecko'),
+  JUPITER_API_KEY: z.string().optional(),
+  JUPITER_API_BASE_URL: z.string().url().optional(),
+  INVOICE_SIGNING_KEY: z.string().optional(),
+  INVOICE_DEFAULT_EXPIRY_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  MAX_CU_PRICE_MICROLAMPORTS: z.coerce.bigint().default(2_000_000n),
+  RECONCILE_INTERVAL_MS: z.coerce.number().int().default(15_000),
+  CONFIRM_WAIT_MS: z.coerce.number().int().min(0).max(60_000).default(25_000),
+  CORS_ORIGINS: z.string().default('*'),
+})
+
+export type AppEnv = z.infer<typeof Env>
+
+export function loadEnv(source: Record<string, string | undefined> = process.env): AppEnv {
+  const r = Env.safeParse(source)
+  if (!r.success) {
+    throw new Error('Invalid environment configuration:\n' + r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'))
+  }
+  const env = r.data
+  if (env.NODE_ENV === 'production') {
+    if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required in production')
+    if (!env.SESSION_JWT_SECRET && !env.SUPABASE_JWT_SECRET) throw new Error('SESSION_JWT_SECRET or SUPABASE_JWT_SECRET is required in production')
+    if (env.MARKET_DATA_PROVIDER === 'fixture') throw new Error('Fixture market data is not allowed in production')
+  }
+  return env
+}

@@ -97,6 +97,23 @@ export class CoinGeckoClient {
     return r.data.attributes.ohlcv_list.map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }))
   }
 
+  /**
+   * Price of one unit of `coinId` in a fiat currency, with the provider timestamp (used for EUR/GBP invoices).
+   */
+  async getFiatPrice(coinId: string, currency: 'usd' | 'eur' | 'gbp'): Promise<{ price: number; lastUpdatedAt: number | null }> {
+    if (!/^[a-z0-9-]+$/.test(coinId)) throw new NomiError('VALIDATION', 'Invalid coin id')
+    const r = await this.get(
+      'coins',
+      `/simple/price?ids=${coinId}&vs_currencies=${currency}&include_last_updated_at=true`,
+      SimplePriceResponse,
+      'coins/simple-price',
+    )
+    const row = r[coinId] as Record<string, unknown> | undefined
+    const price = row?.[currency]
+    if (typeof price !== 'number' || !(price > 0)) throw new NomiError('PROVIDER_BAD_RESPONSE', `No ${currency} price for ${coinId}`)
+    return { price, lastUpdatedAt: typeof row?.['last_updated_at'] === 'number' ? (row['last_updated_at'] as number) : null }
+  }
+
   /** Coin reference price with provider timestamp (coins API). */
   async getSimplePrices(coinIds: string[]): Promise<Record<string, { usd?: number; lastUpdatedAt?: number }>> {
     const ids = coinIds.filter((id) => /^[a-z0-9-]+$/.test(id))

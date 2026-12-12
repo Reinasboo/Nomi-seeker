@@ -1,0 +1,32 @@
+{
+  "name": "nomi",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Nomi: portfolio-aware spending intelligence and payment execution on Solana",
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "api:dev": "npm run dev -w @nomi/api",
+    "api:start": "npm run start -w @nomi/api",
+    "optimizer:compare": "tsx scripts/optimizer-comparison.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "fast-check": "^4.11.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

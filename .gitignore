@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+dist/
+coverage/
+.expo/
+apps/mobile/android/
+apps/mobile/ios/
+*.keystore
+*.jks
+credentials.json
+keys/
+.DS_Store

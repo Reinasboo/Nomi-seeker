@@ -6,6 +6,12 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@nomi/shared": "*"
+    "@nomi/shared": "*",
+    "@solana-program/compute-budget": "^0.20.0",
+    "@solana-program/memo": "^0.15.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
+    "@nomi/jupiter": "*"
   }
 }

@@ -7,5 +7,6 @@ export default defineConfig({
     testTimeout: 20_000,
     // The fs module cache intermittently served a stale vitest instance on Windows ("reading 'config'").
     fsModuleCache: false,
+    pool: 'forks',
   },
 })

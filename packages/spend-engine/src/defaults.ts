@@ -50,6 +50,8 @@ export interface EngineTuning {
   spendFirstBonusBps: number
   quoteTtlMs: number
   maxFirmQuoteIterations: number
+  /** Jupiter maxAccounts per swap when a plan composes several swaps (64-account transaction limit). */
+  basketMaxAccountsPerSwap: number
 }
 
 export const DEFAULT_TUNING: EngineTuning = {
@@ -63,4 +65,5 @@ export const DEFAULT_TUNING: EngineTuning = {
   spendFirstBonusBps: 50,
   quoteTtlMs: 30_000,
   maxFirmQuoteIterations: 3,
+  basketMaxAccountsPerSwap: 26,
 }

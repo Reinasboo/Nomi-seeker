@@ -181,6 +181,8 @@ export interface Contribution {
   /** "direct" when the input already is the settlement asset (no swap). */
   route: 'direct' | 'swap'
   quoteId: string
+  /** Jupiter maxAccounts used for this route (null = default). The same value must be used when building. */
+  maxAccounts: number | null
 }
 
 export interface PaymentPlan {

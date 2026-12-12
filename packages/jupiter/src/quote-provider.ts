@@ -9,6 +9,8 @@ export interface QuoteRequest {
   amount: bigint
   slippageBps: number
   taker: string
+  /** Limit route accounts so several swaps fit in one transaction. */
+  maxAccounts?: number
 }
 
 /** Abstract executable-quote source used by the spend engine (deterministic tests inject fixtures). */
@@ -38,12 +40,12 @@ export class JupiterQuoteProvider implements QuoteProvider {
 
   /** Returns the quote together with the raw /build instructions. */
   async buildFor(req: QuoteRequest, extra: Partial<BuildParams> = {}): Promise<{ quote: SwapQuote; build: BuildResponse } | null> {
-    const key = JSON.stringify([req.inputMint, req.outputMint, req.amount.toString(), req.slippageBps, req.taker, extra])
+    const key = JSON.stringify([req.inputMint, req.outputMint, req.amount.toString(), req.slippageBps, req.taker, req.maxAccounts ?? null, extra])
     const hit = this.cache.get(key)
     if (hit && this.now() - hit.at < this.ttlMs) return { quote: hit.quote, build: hit.build }
     let build: BuildResponse
     try {
-      build = await this.client.build({ ...req, ...extra })
+      build = await this.client.build({ ...req, ...(req.maxAccounts ? { maxAccounts: req.maxAccounts } : {}), ...extra })
     } catch (e) {
       // "No route" style 400s are a normal outcome (asset not executable), not an exception.
       if (e instanceof NomiError && e.code === 'VALIDATION') return null
@@ -57,7 +59,7 @@ export class JupiterQuoteProvider implements QuoteProvider {
       outputMint: build.outputMint,
       inAmount: build.inAmount,
       outAmount: build.outAmount,
-      otherAmountThreshold: build.otherAmountThreshold,
+      otherAmountThreshold: enforcedMinimumOutput(build).toString(),
       slippageBps: build.slippageBps,
       priceImpactBps: priceImpactRatioToBps(build.priceImpactPct),
       routeLabels: build.routePlan.map((r) => r.swapInfo.label ?? r.swapInfo.ammKey),
@@ -69,4 +71,15 @@ export class JupiterQuoteProvider implements QuoteProvider {
     if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value!)
     return { quote, build }
   }
+}
+
+/**
+ * The minimum output the Jupiter program enforces on-chain is floor(quotedOut * (10000 - slippageBps) / 10000).
+ * Jupiter's reported otherAmountThreshold can be 1 unit higher (observed live 2026-12-12), so plans use the
+ * lower of the two: the guarantee Nomi shows must be the one the chain actually enforces.
+ */
+export function enforcedMinimumOutput(b: { outAmount: string; otherAmountThreshold: string; slippageBps: number }): bigint {
+  const onChain = (BigInt(b.outAmount) * BigInt(10_000 - b.slippageBps)) / 10_000n
+  const reported = BigInt(b.otherAmountThreshold)
+  return onChain < reported ? onChain : reported
 }

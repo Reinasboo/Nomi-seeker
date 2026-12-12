@@ -313,6 +313,7 @@ async function firmPlan(alloc: Allocation, ctx: FirmCtx, getEvaluated: () => Eva
   const swaps = alloc.members.map((c, i) => ({ c, need: alloc.takes[i]! })).filter((x) => !x.c.direct)
   const direct = alloc.members.find((c) => c.direct)
   const firm = new Map<string, { quote: SwapQuote; amountIn: bigint }>()
+  const maxAccounts = swaps.length > 1 ? tuning.basketMaxAccountsPerSwap : undefined
 
   for (const s of swaps) {
     const probe = s.c.probe!
@@ -320,7 +321,7 @@ async function firmPlan(alloc: Allocation, ctx: FirmCtx, getEvaluated: () => Eva
     amountIn = minBig(amountIn + applyBps(amountIn, tuning.amountBufferBps) + 1n, s.c.e.spendable.maxSpendable)
     let quote: SwapQuote | null = null
     for (let i = 0; i < tuning.maxFirmQuoteIterations; i++) {
-      quote = await quotes.quoteExactIn({ inputMint: s.c.mint, outputMint: req.invoice.settlementMint, amount: amountIn, slippageBps: ctx.slippageBps, taker: req.wallet.owner })
+      quote = await quotes.quoteExactIn({ inputMint: s.c.mint, outputMint: req.invoice.settlementMint, amount: amountIn, slippageBps: ctx.slippageBps, taker: req.wallet.owner, maxAccounts })
       if (!quote || quote.priceImpactBps > ctx.maxImpactBps) return null
       const minOut = BigInt(quote.otherAmountThreshold)
       if (minOut >= s.need) break
@@ -360,6 +361,7 @@ async function firmPlan(alloc: Allocation, ctx: FirmCtx, getEvaluated: () => Eva
         priceImpactBps: 0,
         route: 'direct',
         quoteId: 'direct',
+        maxAccounts: null,
       })
       continue
     }
@@ -378,6 +380,7 @@ async function firmPlan(alloc: Allocation, ctx: FirmCtx, getEvaluated: () => Eva
       priceImpactBps: f.quote.priceImpactBps,
       route: 'swap',
       quoteId: f.quote.quoteId,
+      maxAccounts: maxAccounts ?? null,
     })
   }
   if (contributions.length === 0) return null

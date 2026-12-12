@@ -38,6 +38,8 @@ export default function Pay() {
   const [confirmedWarning, setConfirmedWarning] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const intentId = useRef<string | null>(resume ?? null)
+  const [signedWire, setSignedWire] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
 
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 1000)
@@ -116,6 +118,7 @@ export default function Pay() {
       const signed = await mwa.signTransactions(unsigned)
       const signedWire = encodeSigned(unsigned, signed, s.wallet)
       prefs.setPendingPayment({ intentId: intentId.current, reference })
+      setSignedWire(signedWire)
       const r = await api.submit(intentId.current, signedWire)
       setIntent(r.intent)
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
@@ -263,6 +266,28 @@ export default function Pay() {
           {intent?.state === 'RECONCILIATION_REQUIRED' ? <Text v="small" c={color.muted}>The network did not confirm the outcome yet. Nomi is checking the chain and will never send the payment twice.</Text> : null}
           {intent?.state === 'CONFIRMING' || intent?.state === 'SUBMITTED' ? <Text v="small" c={color.muted}>Submitted. Waiting for on-chain confirmation and settlement verification.</Text> : null}
           {intent?.failure ? <Banner tone="danger" title="Payment did not complete" body={intent.failure.message} /> : null}
+          {intent?.state === 'AWAITING_APPROVAL' && signedWire ? (
+            <>
+              <Text v="small" c={color.muted}>Your signed payment has not reached Nomi yet. Sending it again is safe: Nomi checks it is the same transaction and never broadcasts twice.</Text>
+              <Button
+                label="Send again"
+                variant="secondary"
+                loading={resending}
+                onPress={async () => {
+                  setResending(true)
+                  setError(null)
+                  try {
+                    const r = await api.submit(intentId.current!, signedWire!)
+                    setIntent(r.intent)
+                  } catch (e) {
+                    setError(e)
+                  } finally {
+                    setResending(false)
+                  }
+                }}
+              />
+            </>
+          ) : null}
           {step === 'confirming' ? <Loading label="Verifying on-chain settlement" /> : null}
         </Card>
       ) : null}

@@ -8,5 +8,6 @@
   "dependencies": {
     "zod": "^4.6.7",
     "@nomi/shared": "*"
-  }
+  },
+  "license": "Apache-2.0"
 }

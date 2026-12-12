@@ -21,14 +21,26 @@ async function req<T>(method: string, path: string, body?: unknown, opts: { idem
   const headers: Record<string, string> = { 'content-type': 'application/json' }
   if (token) headers.authorization = `Bearer ${token}`
   if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey
+  // AbortController + setTimeout instead of AbortSignal.timeout (not guaranteed in Hermes).
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 30_000)
+  if (opts.signal) opts.signal.addEventListener('abort', () => ctrl.abort())
   let res: Response
+  let text: string
   try {
-    res = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: opts.signal ?? AbortSignal.timeout(opts.timeoutMs ?? 30_000) })
+    res = await fetch(API_URL + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal })
+    text = await res.text()
   } catch (e) {
-    throw new ApiError(0, 'NETWORK', `Cannot reach Nomi (${(e as Error).message}). Check your connection.`)
+    throw new ApiError(0, 'NETWORK', ctrl.signal.aborted ? 'Nomi did not respond in time. Check your connection.' : `Cannot reach Nomi (${(e as Error).message}). Check your connection.`)
+  } finally {
+    clearTimeout(timer)
   }
-  const text = await res.text()
-  const json = text ? JSON.parse(text) : null
+  let json: any = null
+  try {
+    json = text ? JSON.parse(text) : null
+  } catch {
+    if (res.ok) throw new ApiError(res.status, 'BAD_RESPONSE', 'Nomi returned an unexpected response.')
+  }
   if (!res.ok) throw new ApiError(res.status, json?.error?.code ?? 'HTTP_' + res.status, json?.error?.message ?? `Request failed (${res.status})`, json?.error?.details)
   return json as T
 }
@@ -94,7 +106,7 @@ export const api = {
   updateProfile: (id: string, patch: Partial<SpendingProfile>) => req<{ profile: SpendingProfile }>('PATCH', `/spending-profiles/${id}`, patch),
 
   publicInvoice: (reference: string) => req<{ invoice: Invoice; signatureVerification: { signed: boolean; result?: { valid: boolean; reason?: string } }; cluster: string }>('GET', `/public/invoices/${encodeURIComponent(reference)}`),
-  createIntent: (invoiceReference: string) => req<{ intent: PublicIntent; invoice: Invoice }>('POST', '/payments/intent', { invoiceReference }, { idempotencyKey: `intent-${invoiceReference}` }),
+  createIntent: (invoiceReference: string) => req<{ intent: PublicIntent; invoice: Invoice }>('POST', '/payments/intent', { invoiceReference }),
   plan: (intentId: string, mode: 'AUTO' | 'SINGLE_ASSET' | 'CUSTOM' = 'AUTO', selectedMints?: string[]) =>
     req<{ intent: PublicIntent; plan: PaymentPlan | null; failure: PlanFailure | null; market: { provider: string; attribution: string } }>('POST', '/payments/plan', { intentId, mode, selectedMints }, { timeoutMs: 60_000 }),
   validate: (intentId: string) => req<{ intent: PublicIntent; plan: PaymentPlan; transaction: ValidatedTransaction }>('POST', '/payments/validate', { intentId }, { timeoutMs: 60_000 }),

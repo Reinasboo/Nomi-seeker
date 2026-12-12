@@ -1,0 +1,11 @@
+Nomi
+Copyright 2026 Reinasboo and Nomi contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The mobile app foundation (apps/mobile) derives from the Solana Foundation
+"expo-kit-wallet" template (https://github.com/solana-foundation/templates),
+licensed under the Apache License, Version 2.0.
+
+Market data shown by Nomi is provided by CoinGecko and GeckoTerminal under
+their API terms; it is not covered by this license.

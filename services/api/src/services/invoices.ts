@@ -47,19 +47,22 @@ export async function createInvoice(ctx: AppContext, userId: string, input: Crea
   const now = new Date(ctx.now())
   const expiresAt = new Date(now.getTime() + minutes * 60_000)
   const reference = invoiceReference()
-  const [row] = await db.query(
+  const id = await db.tx(async (t) => {
+  const [row] = await t.query(
     `insert into invoices (merchant_id, merchant_wallet_id, invoice_reference, network, amount, fiat_currency, settlement_amount, settlement_mint, settlement_decimals,
        exchange_rate, exchange_rate_source, exchange_rate_timestamp, description, merchant_reference, expires_at, created_at)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
-    [m.id, m.wallet.id, reference, env.SOLANA_CLUSTER, input.amount, input.currency, settlement, policy.settlementMint, decimals, rate, source, timestamp, description, merchantRef, expiresAt, now],
+    [m.id, m.wallet!.id, reference, env.SOLANA_CLUSTER, input.amount, input.currency, settlement, policy.settlementMint, decimals, rate, source, timestamp, description, merchantRef, expiresAt, now],
   )
   let envelope = null
   if (ctx.signingKey) {
-    envelope = signInvoice(signedFields(row, m.wallet.address), ctx.signingKey, { now })
-    await db.query('update invoices set signature_envelope = $2 where id = $1', [row.id, envelope])
+    envelope = signInvoice(signedFields(row, m.wallet!.address), ctx.signingKey, { now })
+    await t.query('update invoices set signature_envelope = $2 where id = $1', [row.id, envelope])
   }
-  await audit(db, userId, 'invoice', row.id, 'created', { reference, settlement: settlement.toString(), rate, source, signed: !!envelope })
-  return (await getInvoice(db, row.id, env.SOLANA_CLUSTER))!
+  await audit(t, userId, 'invoice', row.id, 'created', { reference, settlement: settlement.toString(), rate, source, signed: !!envelope })
+  return row.id as string
+  })
+  return (await getInvoice(db, id, env.SOLANA_CLUSTER))!
 }
 
 function divideToBaseUnits(fiat: string, ratePerUnit: string, decimals: number): bigint {
@@ -168,11 +171,13 @@ export async function cancelInvoice(ctx: AppContext, userId: string, id: string)
   const m = await getMerchantByUser(db, userId, env.SOLANA_CLUSTER)
   if (!m) throw new NomiError('NOT_FOUND', 'No merchant account')
   return db.tx(async (t) => {
+    // Same lock as payment submission, so a cancel can never race a broadcast.
+    await t.query('select id from invoices where id = $1 and merchant_id = $2 for update', [id, m.id])
     const inflight = await t.query(`select 1 from payment_intents where invoice_id = $1 and status in ('SUBMITTED','CONFIRMING','RECONCILIATION_REQUIRED','SETTLED')`, [id])
     if (inflight.length) throw new NomiError('CONFLICT', 'A payment for this invoice is already in progress or settled')
     const r = await t.query("update invoices set status = 'CANCELLED' where id = $1 and merchant_id = $2 and status = 'OPEN' returning id", [id, m.id])
     if (!r.length) throw new NomiError('INVOICE_NOT_OPEN', 'Only open invoices can be cancelled')
-    await t.query(`update payment_intents set status = 'CANCELLED', updated_at = now() where invoice_id = $1 and status not in ('SETTLED','CANCELLED','REJECTED','FAILED','QUOTE_EXPIRED')`, [id])
+    await t.query(`update payment_intents set status = 'CANCELLED', updated_at = now() where invoice_id = $1 and status not in ('SETTLED','CANCELLED','REJECTED','FAILED','QUOTE_EXPIRED','SUBMITTED','CONFIRMING','RECONCILIATION_REQUIRED')`, [id])
     await audit(t, userId, 'invoice', id, 'cancelled')
     return (await getInvoice(t, id, env.SOLANA_CLUSTER))!
   })

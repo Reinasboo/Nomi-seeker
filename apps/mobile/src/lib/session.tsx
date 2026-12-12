@@ -2,7 +2,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { getBase58Decoder } from '@solana/kit'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, ApiError, setApiToken, type MerchantRecord, type ServerConfig } from './api'
-import { EXPECTED_CLUSTER } from './config'
+import { API_URL, EXPECTED_CLUSTER } from './config'
 import { clearToken, loadToken, prefs, saveToken } from './storage'
 
 interface SessionState {
@@ -43,6 +43,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     ;(async () => {
+      if (!__DEV__ && !API_URL.startsWith('https://')) {
+        setConfigError('This build is configured with a non-https Nomi server. Payments are disabled.')
+        setReady(true)
+        return
+      }
       try {
         const c = await api.config()
         if (c.cluster !== EXPECTED_CLUSTER) {

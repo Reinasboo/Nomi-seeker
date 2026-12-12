@@ -250,10 +250,24 @@ export async function validatePaymentTransaction(wireBase64: string, exp: Expect
         if (d.platformFeeBps !== 0) add('PLATFORM_FEE_PRESENT', `Swap charges a ${d.platformFeeBps} bps platform fee`, i)
         if (!accts.includes(exp.customer)) add('UNEXPECTED_AUTHORITY', 'Swap is not authorized by the customer', i)
         if (!accts.includes(customerSettlementAta)) add('WRONG_DESTINATION', 'Swap output does not flow into the customer settlement account', i)
-        const m = unmatchedSwaps.find((s) => !s.matched && s.inAmount === d.inAmount)
+        // route_v2 account layout (verified against a live /build response):
+        // 0 user_transfer_authority, 1 user_source_token_account, 2 user_destination_token_account,
+        // 3 source_mint, 4 destination_mint, 5 source_token_program, 6 destination_token_program.
+        const srcMint = d.variant === 'route_v2' ? accts[3] : undefined
+        const m = unmatchedSwaps.find((s) => !s.matched && s.inAmount === d.inAmount && (srcMint === undefined || s.inputMint === srcMint))
         if (!m) {
-          add('SWAP_MISMATCH', `Swap of ${d.inAmount} base units does not match any approved contribution`, i)
+          add('SWAP_MISMATCH', `Swap of ${d.inAmount} base units${srcMint ? ` of ${srcMint}` : ''} does not match any approved contribution`, i)
           break
+        }
+        if (d.variant === 'route_v2') {
+          const [authority, source, destination, , dstMint, srcProgram] = accts
+          if (authority !== exp.customer) add('UNEXPECTED_AUTHORITY', 'Swap authority is not the customer', i)
+          if (dstMint !== exp.settlementMint) add('WRONG_MINT', `Swap output mint ${dstMint} is not the settlement mint`, i)
+          if (destination !== customerSettlementAta) add('WRONG_DESTINATION', 'Swap output account is not the customer settlement account', i)
+          const expectedSource = m.inputMint === NATIVE_SOL_MINT ? customerWsolAta : srcProgram ? await ata(exp.customer, m.inputMint, srcProgram) : ''
+          if (source !== expectedSource) add('UNEXPECTED_TRANSFER', 'Swap spends from an account other than the customer’s account for the approved asset', i)
+        } else if (!accts.includes(m.inputMint) || !accts.includes(exp.settlementMint)) {
+          add('SWAP_MISMATCH', 'Swap does not reference the approved input and settlement mints', i)
         }
         m.matched = true
         if (d.slippageBps > m.maxSlippageBps) add('SWAP_MISMATCH', `Swap slippage ${d.slippageBps} bps exceeds approved ${m.maxSlippageBps} bps`, i)

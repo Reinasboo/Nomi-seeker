@@ -300,7 +300,12 @@ export async function submitPayment(ctx: AppContext, session: { userId: string; 
   }
   const profile = await getActiveProfile(db, session.userId)
   const merchantPolicy = await getAcceptancePolicy(db, inv.merchantId)
-  if (!planPolicyIsCurrent(plan, profile.version, merchantPolicy.version)) {
+  // Compare identity as well as version: switching to a different profile that happens to have the same
+  // version number must also invalidate the plan.
+  const [snapRow] = await db.query('select policy_snapshot from payment_intents where id = $1', [intent.id])
+  const snap = typeof snapRow?.policy_snapshot === 'string' ? JSON.parse(snapRow.policy_snapshot) : snapRow?.policy_snapshot
+  const sameProfile = snap?.profile?.id === profile.id
+  if (!sameProfile || !planPolicyIsCurrent(plan, profile.version, merchantPolicy.version)) {
     intent = await transition(db, intent, 'READING_BALANCES', session.userId, { reason: 'policy changed' })
     intent = await transition(db, intent, 'FAILED', session.userId, {}, { failure: { code: 'POLICY_CHANGED', message: 'Spending or merchant policy changed after the plan was made' } })
     throw new NomiError('POLICY_CHANGED', 'Your spending rules or the merchant policy changed after this plan was created. Review a new plan.')
@@ -309,16 +314,26 @@ export async function submitPayment(ctx: AppContext, session: { userId: string; 
   const signature = verifySignedMatchesApproved(signedWireBase64, row.unsigned_transaction, session.wallet)
   const lvbh = BigInt(row.last_valid_block_height)
 
-  // Record first (unique signature), then broadcast.
+  // Record first (unique signature), then broadcast. The invoice row is locked so that two different wallets
+  // can never both broadcast a payment for the same invoice (which would pay the merchant twice).
   try {
     await db.tx(async (t) => {
+      await t.query('select id from invoices where id = $1 for update', [inv.id])
+      const other = await t.query(
+        `select id from payment_intents where invoice_id = $1 and id <> $2 and status in ('SUBMITTED','CONFIRMING','RECONCILIATION_REQUIRED','SETTLED')`,
+        [inv.id, intent.id],
+      )
+      if (other.length) throw new NomiError('INVOICE_NOT_OPEN', 'Another payment for this invoice is already in progress or settled')
       await t.query(`insert into transactions (payment_intent_id, signature, cluster, status, last_valid_block_height) values ($1,$2,$3,'SUBMITTED',$4)`, [intent.id, signature, env.SOLANA_CLUSTER, lvbh])
       intent = await transition(t, intent, 'SUBMITTED', session.userId, { signature })
     })
   } catch (e) {
-    if (String((e as Error).message).includes('unique') || String((e as Error).message).includes('duplicate')) {
+    if (isUniqueViolation(e)) {
       ctx.metrics.inc('payments.duplicate_submission')
       return { intent: await loadIntent(db, intentId), duplicate: true as const }
+    }
+    if (e instanceof NomiError && e.code === 'INVOICE_NOT_OPEN') {
+      intent = await transition(db, intent, 'CANCELLED', session.userId, { reason: 'invoice already being paid' })
     }
     throw e
   }
@@ -438,6 +453,27 @@ export async function reconcileOne(ctx: AppContext, intent: IntentRow): Promise<
 }
 
 async function settle(ctx: AppContext, intent: IntentRow, tx: any, inv: Invoice, plan: PaymentPlan, slot: string, received: bigint, confirmation: string): Promise<IntentRow> {
+  try {
+    return await settleTx(ctx, intent, tx, inv, plan, slot, received, confirmation)
+  } catch (e) {
+    if (!isUniqueViolation(e)) throw e
+    // Funds verifiably reached the merchant, but this invoice already has a settled payment (should be impossible
+    // after the submit-time lock; kept as a safety net). Flag for manual refund instead of crash-looping.
+    ctx.metrics.inc('settlement.duplicate_invoice_payment')
+    await ctx.db.query(`update transactions set status = 'CONFIRMED', confirmation_status = $2, slot = $3, confirmed_at = now(), error_code = 'DUPLICATE_INVOICE_PAYMENT' where id = $1`, [tx.id, confirmation.toLowerCase(), slot])
+    const fresh = await loadIntent(ctx.db, intent.id)
+    if (fresh.status === 'RECONCILIATION_REQUIRED') return fresh
+    const i = fresh.status === 'SUBMITTED' ? await transition(ctx.db, fresh, 'CONFIRMING', null) : fresh
+    return transition(ctx.db, i, 'RECONCILIATION_REQUIRED', null, { reason: 'duplicate payment for an already-settled invoice' }, { failure: { code: 'DUPLICATE_INVOICE_PAYMENT', message: 'This invoice was already paid. The merchant received a second payment; contact the merchant for a refund.' } })
+  }
+}
+
+export function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; message?: string }
+  return err?.code === '23505' || /duplicate key|unique constraint/i.test(String(err?.message ?? ''))
+}
+
+async function settleTx(ctx: AppContext, intent: IntentRow, tx: any, inv: Invoice, plan: PaymentPlan, slot: string, received: bigint, confirmation: string): Promise<IntentRow> {
   const { db } = ctx
   return db.tx(async (t) => {
     let i = intent

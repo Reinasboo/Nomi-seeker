@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import type { AppContext } from './context'
+import { assertPublicHttpsUrl } from './net-guard'
 import { expireInvoices } from './services/invoices'
 import { reconcileAll } from './services/payments'
 
@@ -16,6 +17,8 @@ export function startWorker(ctx: AppContext): () => void {
       const r = await reconcileAll(ctx)
       if (r.changed) console.log(`[worker] reconciled ${r.changed}/${r.checked} payments`)
       await expireInvoices(ctx.db)
+      await ctx.db.query("delete from auth_nonces where expires_at < now() - interval '1 hour'")
+      await ctx.db.query("delete from idempotency_keys where created_at < now() - interval '24 hours'")
       await deliverWebhooks(ctx)
     } catch (e) {
       console.error('[worker]', (e as Error).message)
@@ -37,7 +40,8 @@ export async function deliverWebhooks(ctx: AppContext, fetchImpl: typeof fetch =
     const ts = Math.floor(Date.now() / 1000).toString()
     const sig = createHmac('sha256', n.webhook_secret).update(`${ts}.${body}`).digest('hex')
     try {
-      const r = await fetchImpl(n.webhook_url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-nomi-timestamp': ts, 'x-nomi-signature': `v1=${sig}`, 'x-nomi-event-id': n.id }, body, signal: AbortSignal.timeout(5_000) })
+      await assertPublicHttpsUrl(n.webhook_url)
+      const r = await fetchImpl(n.webhook_url, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', 'x-nomi-timestamp': ts, 'x-nomi-signature': `v1=${sig}`, 'x-nomi-event-id': n.id }, body, signal: AbortSignal.timeout(5_000) })
       if (r.ok) await ctx.db.query('update notifications set delivered_at = now(), delivery_attempts = delivery_attempts + 1 where id = $1', [n.id])
       else await ctx.db.query('update notifications set delivery_attempts = delivery_attempts + 1 where id = $1', [n.id])
     } catch {

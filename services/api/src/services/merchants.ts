@@ -2,6 +2,7 @@ import type { MerchantAcceptancePolicy } from '@nomi/shared'
 import { NomiError, usdcMint } from '@nomi/shared'
 import { defaultMerchantPolicy, validateMerchantPolicy } from '@nomi/spend-engine'
 import { verifySignedMessage } from '../auth'
+import { assertPublicHttpsUrl } from '../net-guard'
 import type { AppContext } from '../context'
 import type { Db } from '../db'
 import { audit } from './audit'
@@ -88,7 +89,8 @@ export async function updateMerchantSettings(
   const { db, env } = ctx
   const m = await getMerchantByUser(db, userId, env.SOLANA_CLUSTER)
   if (!m) throw new NomiError('NOT_FOUND', 'No merchant account')
-  if (patch.webhookUrl && !/^https:\/\//.test(patch.webhookUrl)) throw new NomiError('VALIDATION', 'Webhook URL must use https')
+  if (patch.webhookUrl) await assertPublicHttpsUrl(patch.webhookUrl)
+  let issuedSecret: string | null = null
   if (patch.newWalletProof) {
     await verifySignedMessage(db, { ...patch.newWalletProof, signatureBase58: patch.newWalletProof.signature, purpose: 'merchant_wallet', domain: ctx.domain, cluster: env.SOLANA_CLUSTER }, ctx.now())
   }
@@ -99,6 +101,7 @@ export async function updateMerchantSettings(
         const b = new Uint8Array(24)
         crypto.getRandomValues(b)
         secret = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+        issuedSecret = secret
       }
       await t.query(
         `update merchants set business_name = coalesce($2, business_name), business_description = coalesce($3, business_description),
@@ -117,12 +120,18 @@ export async function updateMerchantSettings(
         patch.newWalletProof.signature,
       ])
       // Open invoices bound to the old destination are cancelled rather than silently redirected.
-      await t.query("update invoices set status = 'CANCELLED' where merchant_id = $1 and status = 'OPEN'", [m.id])
+      // Invoices with a payment already broadcast keep their original (verified) destination and stay open for reconciliation.
+      await t.query(
+        `update invoices i set status = 'CANCELLED' where i.merchant_id = $1 and i.status = 'OPEN'
+           and not exists (select 1 from payment_intents p where p.invoice_id = i.id and p.status in ('SUBMITTED','CONFIRMING','RECONCILIATION_REQUIRED','SETTLED'))`,
+        [m.id],
+      )
       await audit(t, userId, 'merchant', m.id, 'settlement_wallet_changed', { wallet: patch.newWalletProof.address })
     }
     await audit(t, userId, 'merchant', m.id, 'settings_updated', { fields: Object.keys(patch).filter((k) => k !== 'newWalletProof') })
   })
-  return (await getMerchantById(db, m.id, env.SOLANA_CLUSTER))!
+  // The webhook signing secret is returned exactly once, when a webhook URL is set.
+  return { merchant: (await getMerchantById(db, m.id, env.SOLANA_CLUSTER))!, webhookSecret: issuedSecret }
 }
 
 export async function getAcceptancePolicy(db: Db, merchantId: string): Promise<MerchantAcceptancePolicy> {

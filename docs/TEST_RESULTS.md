@@ -9,7 +9,7 @@ Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exact
 | Typecheck (packages + API + scripts) | `npm run typecheck` | pass |
 | Typecheck (mobile) | `cd apps/mobile && npx tsc --noEmit` | pass |
 | Lint (mobile, expo/React Compiler rules) | `cd apps/mobile && npx expo lint` | pass (exit 0) after fixing 8 React Compiler findings |
-| Unit + API integration | `npm test` | **116 passed / 116**, 8 files |
+| Unit + API integration | `npm test` | **129 passed / 129**, 9 files (re-run after the security audit) |
 | Live CoinGecko/GeckoTerminal | `npm run test:integration` | **3 passed / 3** |
 | Technical proof (mainnet simulation) | `npx tsx scripts/technical-proof.ts` | single-asset PROVEN (simulation), 2-input basket PROVEN (simulation) |
 | Optimizer comparison | `npx tsx scripts/optimizer-comparison.ts 100 42` | see OPTIMIZER_COMPARISON.md |
@@ -19,7 +19,7 @@ Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exact
 | Secret scan of Android bundle | grep for key/env names in `.hbc` | 0 hits for all 7 patterns |
 | Gradle APK build | — | **not run** (no JDK/Android SDK; insufficient disk) |
 
-## Per file (116)
+## Per file (initial 116; the audit added 13 — see SECURITY_AUDIT.md)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -48,7 +48,7 @@ Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exact
 7. 8 React Compiler lint errors (setState in effects, impure calls during render) → refactored.
 
 ## Known test-infrastructure issue
-Vitest 5 on Windows intermittently failed to load suites with `TypeError: Cannot read properties of undefined (reading 'config')` immediately after file changes or installs. Disabling the fs module cache and using the forks pool reduced it; a clean re-run always passed. Recorded results above are from clean runs.
+Vitest 5 on Windows intermittently failed to load suites with `TypeError: Cannot read properties of undefined (reading 'config')` immediately after file changes or installs. Fixed by clearing Vitest caches before every run (`scripts/clean-test-cache.mjs`, wired into `npm test`). Recorded results above are from clean runs.
 
 ## Not automated (manual / device)
 MWA flows on a real wallet, camera scanning, deep links, app restoration, release APK install — see DEVICE_VALIDATION.md. A real signed mainnet or devnet payment has not been executed.

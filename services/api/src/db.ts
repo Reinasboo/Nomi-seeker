@@ -78,6 +78,8 @@ function toParam(v: unknown): unknown {
 export async function migrate(db: Db): Promise<string[]> {
   if (db.kind === 'pglite') await execScript(db, readFileSync(BOOTSTRAP, 'utf8'))
   await db.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())')
+  // RLS with no policies: invisible and immutable to Supabase anon/authenticated roles.
+  await db.query('alter table schema_migrations enable row level security')
   const done = new Set((await db.query<{ name: string }>('select name from schema_migrations')).map((r) => r.name))
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()
   const applied: string[] = []

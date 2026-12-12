@@ -19,6 +19,8 @@
 - **Wallet compatibility:** some MWA wallets may modify transactions (e.g. add priority fees); Nomi refuses modified messages by design, which would surface as a refusal.
 - **Token-2022 tokens with transfer fees/hooks** are read but not specially modeled; Jupiter routing and simulation are the backstop.
 - **Webhooks** retry up to 8 times without exponential scheduling.
+- **Rate limits are per API process**; horizontal scaling needs a shared limiter store.
+- **The phone does not itself verify invoice signatures** against pinned keys (it trusts the server verdict); see SECURITY_AUDIT.md residual risks.
 - **Seeker Connect SDK** evaluated conceptually only; standard MWA is used. Genesis Token is informational only.
 - **Rate limits:** keyless Jupiter (0.5 rps) makes basket planning take several seconds; a key is recommended to meet the 3 s target.
 - **PQC:** hybrid signatures protect Nomi invoice records only; Solana transactions are not post-quantum secure. Key rotation is supported by key IDs and records, but there is no automated rotation job.

@@ -23,6 +23,11 @@ const Env = z.object({
   RECONCILE_INTERVAL_MS: z.coerce.number().int().default(15_000),
   CONFIRM_WAIT_MS: z.coerce.number().int().min(0).max(60_000).default(25_000),
   CORS_ORIGINS: z.string().default('*'),
+  /** Operator token for GET /metrics. When unset, /metrics is disabled. */
+  METRICS_TOKEN: z.string().min(24).optional(),
+  /** Trust X-Forwarded-For (only behind a proxy you control). */
+  TRUST_PROXY: z.enum(['true', 'false']).default('false'),
+  RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true'),
 })
 
 export type AppEnv = z.infer<typeof Env>
@@ -37,6 +42,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required in production')
     if (!env.SESSION_JWT_SECRET && !env.SUPABASE_JWT_SECRET) throw new Error('SESSION_JWT_SECRET or SUPABASE_JWT_SECRET is required in production')
     if (env.MARKET_DATA_PROVIDER === 'fixture') throw new Error('Fixture market data is not allowed in production')
+    if (!env.PUBLIC_APP_URL.startsWith('https://')) throw new Error('PUBLIC_APP_URL must be https in production')
+    if (env.SOLANA_CLUSTER === 'mainnet-beta' && !env.SOLANA_RPC_URL) console.warn('[env] mainnet without SOLANA_RPC_URL: public RPC is heavily rate limited')
+    if (env.SOLANA_CLUSTER === 'mainnet-beta' && !env.JUPITER_API_KEY) console.warn('[env] mainnet without JUPITER_API_KEY: keyless Jupiter is limited to 0.5 req/s for all users')
+    if (env.CORS_ORIGINS === '*') console.warn('[env] CORS_ORIGINS is *; restrict it if any browser client uses this API')
   }
   return env
 }

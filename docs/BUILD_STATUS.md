@@ -109,7 +109,7 @@ Last updated 2026-12-12. Evidence references are files in this repo.
 ## I. Submission
 | Requirement | Status |
 |---|---|
-| Public GitHub repository | NOT_STARTED — local git repo with commits; owner must create remote and choose a license |
+| Public GitHub repository | IMPLEMENTED — github.com/Reinasboo/Nomi-seeker, Apache-2.0 |
 | Installable APK | BLOCKED_EXTERNAL |
 | README | IMPLEMENTED |
 | .env.example | IMPLEMENTED |

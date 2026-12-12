@@ -62,6 +62,19 @@ describe('real basket transaction', () => {
     expect(codes).toContain('MISSING_SWAP')
   })
 
+  it('rejects a swap of the approved amount but a different token (mint substitution)', async () => {
+    const swaps = EXP.swaps.map((s, i) => (i === 1 ? { ...s, inputMint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' } : s))
+    const r = await validatePaymentTransaction(WIRE, { ...EXP, swaps })
+    const codes = r.issues.map((i) => i.code)
+    expect(r.ok).toBe(false)
+    expect(codes).toContain('SWAP_MISMATCH')
+  })
+
+  it('rejects when the swap output would not go to the settlement mint', async () => {
+    const r = await validatePaymentTransaction(WIRE, { ...EXP, settlementMint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' })
+    expect(r.issues.map((i) => i.code)).toContain('WRONG_MINT')
+  })
+
   it('rejects wrapping more SOL than approved', async () => {
     const r = await validatePaymentTransaction(WIRE, { ...EXP, maxSolWrapLamports: 1n })
     expect(r.issues.map((i) => i.code)).toContain('UNEXPECTED_TRANSFER')

@@ -124,13 +124,13 @@ Set `EXPO_PUBLIC_NOMI_API_URL` to a URL the device can reach (emulator: `http://
 
 ## Security
 
-Non-custodial; server never signs for customers. Allow-list transaction validation on server and phone; signed bytes must equal the approved message; signature verified server-side; idempotency keys; unique signature constraint; single active intent per invoice/wallet; at most one settled intent per invoice; nonce-based wallet login (replay protected); RLS on every user-facing table (policy recursion caught and fixed by tests); secrets only in the backend environment. Threat model: [docs/SECURITY_THREAT_MODEL.md](docs/SECURITY_THREAT_MODEL.md).
+Non-custodial; server never signs for customers. Allow-list transaction validation on server and phone; signed bytes must equal the approved message; signature verified server-side; idempotency keys; unique signature constraint; single active intent per invoice/wallet; at most one settled intent per invoice; nonce-based wallet login (replay protected); RLS on every user-facing table (policy recursion caught and fixed by tests); secrets only in the backend environment. Threat model: [docs/SECURITY_THREAT_MODEL.md](docs/SECURITY_THREAT_MODEL.md). Audit and fixes: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md). Rate limits, 64 KB body limit, SSRF-guarded webhooks.
 
 **Post-quantum scope:** invoice records can be hybrid-signed (Ed25519 + ML-DSA-65, both required). This protects Nomi's own invoice records. It does **not** make Solana transactions or MWA authorization post-quantum secure.
 
 ## Testing
 
-116 automated tests across 8 files + 3 live tests, all passing at the time of writing — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for what each covers and what remains manual.
+129 automated tests across 9 files + 3 live tests, all passing at the time of writing — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for what each covers and what remains manual.
 
 ## Release
 
@@ -142,4 +142,4 @@ Highlights (full list in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md))
 
 ## License
 
-Not yet chosen — the project owner must add a root `LICENSE` before publishing. The mobile foundation derives from the Solana Foundation templates and keeps its license in `apps/mobile/LICENSE`. Market data © CoinGecko / GeckoTerminal, used under their API terms.
+[Apache License 2.0](LICENSE) — see [NOTICE](NOTICE). Chosen to match the Solana Foundation template the mobile app is built on, and for its explicit patent grant. Market data © CoinGecko / GeckoTerminal, used under their API terms.

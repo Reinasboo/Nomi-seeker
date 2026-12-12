@@ -3,11 +3,14 @@ import type { SpendingProfile } from '@nomi/shared'
 import { looksLikeSolanaAddress, NomiError } from '@nomi/shared'
 import { computeSpendable, DEFAULT_FEE_MODEL, defaultMerchantPolicy, evaluateAsset } from '@nomi/spend-engine'
 import { Hono, type Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod'
 import { buildSignInMessage, createNonce, issueSession, readSession, upsertWalletUser, verifySignedMessage, type Session } from './auth'
 import type { AppContext } from './context'
+import { RateLimiter } from './rate-limit'
+import { isUniqueViolation } from './services/payments'
 import { cancelInvoice, createInvoice, getInvoice, getInvoiceByReference, listInvoices, verifyInvoiceRecord } from './services/invoices'
 import { createMerchant, getAcceptancePolicy, getMerchantByUser, merchantDashboard, setAcceptancePolicy, updateMerchantSettings } from './services/merchants'
 import { createIntent, generatePlan, getPaymentView, getReceipt, listCustomerPayments, publicIntent, submitPayment, validateTransaction } from './services/payments'
@@ -21,10 +24,33 @@ export function createApp(ctx: AppContext) {
   const app = new Hono<Env>()
   app.use('*', secureHeaders())
   app.use('*', cors({ origin: ctx.env.CORS_ORIGINS === '*' ? '*' : ctx.env.CORS_ORIGINS.split(','), allowHeaders: ['authorization', 'content-type', 'idempotency-key'] }))
+  app.use('*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: { code: 'VALIDATION', message: 'Request body too large' } }, 413) }))
+
+  // Rate limits: generous per-IP ceiling, per-user ceiling, and strict buckets for unauthenticated nonce creation
+  // and for planning/validation (which spend CoinGecko, Jupiter and RPC quota).
+  const limitsOn = ctx.env.RATE_LIMIT_ENABLED === 'true'
+  const ipLimiter = new RateLimiter(120, 2, ctx.now)
+  const userLimiter = new RateLimiter(60, 1, ctx.now)
+  const nonceLimiter = new RateLimiter(10, 0.2, ctx.now)
+  const planLimiter = new RateLimiter(12, 0.2, ctx.now)
+  const clientIp = (c: Context<Env>): string => {
+    if (ctx.env.TRUST_PROXY === 'true') {
+      const xff = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
+      if (xff) return xff
+    }
+    const incoming = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming
+    return incoming?.socket?.remoteAddress ?? 'local'
+  }
+  app.use('*', async (c, next) => {
+    if (limitsOn) ipLimiter.take(clientIp(c))
+    await next()
+  })
 
   app.onError((err, c) => {
     if (err instanceof NomiError) return c.json({ error: err.toJSON() }, err.httpStatus as any)
     if (err instanceof z.ZodError) return c.json({ error: { code: 'VALIDATION', message: 'Invalid request', details: err.issues.slice(0, 10) } }, 400)
+    if (err instanceof SyntaxError) return c.json({ error: { code: 'VALIDATION', message: 'Malformed JSON body' } }, 400)
+    if (isUniqueViolation(err)) return c.json({ error: { code: 'CONFLICT', message: 'This resource already exists' } }, 409)
     console.error('[api] unhandled', err)
     ctx.metrics.inc('api.unhandled_error')
     return c.json({ error: { code: 'INTERNAL', message: 'Internal error' } }, 500)
@@ -33,7 +59,9 @@ export function createApp(ctx: AppContext) {
   const auth = async (c: Context<Env>, next: () => Promise<void>) => {
     const h = c.req.header('authorization')
     if (!h?.startsWith('Bearer ')) throw new NomiError('UNAUTHORIZED', 'Missing bearer token')
-    c.set('session', await readSession(ctx.sessionSecret, h.slice(7)))
+    const session = await readSession(ctx.sessionSecret, h.slice(7))
+    if (limitsOn) userLimiter.take(session.userId)
+    c.set('session', session)
     await next()
   }
 
@@ -82,11 +110,18 @@ export function createApp(ctx: AppContext) {
     }),
   )
   app.get('/keys/invoice-signing', (c) => c.json({ keys: ctx.publicKeys, note: 'Hybrid signatures protect Nomi invoice records only; they do not make Solana transactions post-quantum secure.' }))
-  app.get('/metrics', auth, (c) => c.json({ counters: ctx.metrics.counters, timings: ctx.metrics.timings, coingecko: ctx.coingecko?.usage ?? null }))
+  // Operator-only: requires METRICS_TOKEN (constant-time compare); disabled when not configured.
+  app.get('/metrics', (c) => {
+    const expected = ctx.env.METRICS_TOKEN
+    const got = c.req.header('x-metrics-token') ?? ''
+    if (!expected || !timingSafeEqualStr(got, expected)) throw new NomiError('NOT_FOUND', 'Not found')
+    return c.json({ counters: ctx.metrics.counters, timings: ctx.metrics.timings, coingecko: ctx.coingecko?.usage ?? null })
+  })
 
   // ───────────── auth ─────────────
   const Address = z.string().refine(looksLikeSolanaAddress, 'invalid address')
   app.post('/auth/nonce', async (c) => {
+    if (limitsOn) nonceLimiter.take(clientIp(c))
     const b = z.object({ address: Address, purpose: z.enum(['login', 'merchant_wallet']).default('login') }).parse(await c.req.json())
     const { nonce, issuedAt } = await createNonce(ctx.db, b.address, b.purpose, ctx.now())
     return c.json({ nonce, message: buildSignInMessage({ domain: ctx.domain, address: b.address, nonce, purpose: b.purpose, issuedAt, cluster: ctx.env.SOLANA_CLUSTER }) })
@@ -173,7 +208,7 @@ export function createApp(ctx: AppContext) {
     z.object({ id: z.string(), type: z.literal('MIN_RESERVE'), mint: z.string(), amount: z.string(), enabled: z.boolean() }),
     z.object({ id: z.string(), type: z.literal('MAX_PERCENT_OF_HOLDING'), mint: z.string(), bps: z.number().int(), enabled: z.boolean() }),
     z.object({ id: z.string(), type: z.literal('NEVER_SPEND'), mint: z.string(), enabled: z.boolean() }),
-    z.object({ id: z.string(), type: z.literal('ALLOW_ONLY'), mints: z.array(z.string()), enabled: z.boolean() }),
+    z.object({ id: z.string().max(64), type: z.literal('ALLOW_ONLY'), mints: z.array(z.string()).max(50), enabled: z.boolean() }),
     z.object({ id: z.string(), type: z.literal('SPEND_FIRST'), mint: z.string(), enabled: z.boolean() }),
     z.object({ id: z.string(), type: z.literal('REQUIRE_CONFIRMATION'), mint: z.string(), enabled: z.boolean() }),
     z.object({ id: z.string(), type: z.literal('MIN_LIQUIDITY_USD'), amountUsd: z.string(), enabled: z.boolean() }),
@@ -229,7 +264,7 @@ export function createApp(ctx: AppContext) {
   })
   app.patch('/merchant/settings', auth, async (c) => {
     const b = z.object({ businessName: z.string().min(2).max(120).optional(), businessDescription: z.string().max(500).optional(), webhookUrl: z.string().url().nullable().optional(), newWalletProof: Proof.optional() }).parse(await c.req.json())
-    return c.json({ merchant: await updateMerchantSettings(ctx, c.get('session').userId, b) })
+    return c.json(await updateMerchantSettings(ctx, c.get('session').userId, b))
   })
   app.post('/merchant/acceptance-rules', auth, async (c) => {
     const b = z
@@ -266,7 +301,8 @@ export function createApp(ctx: AppContext) {
   app.get('/invoices', auth, async (c) => {
     const m = await requireMerchant(c)
     const q = c.req.query()
-    return c.json({ invoices: await listInvoices(ctx.db, m.id, ctx.env.SOLANA_CLUSTER, { status: q['status'], limit: Number(q['limit'] ?? 25), before: q['before'] }) })
+    const p = Page.extend({ status: z.enum(['OPEN', 'PAID', 'EXPIRED', 'CANCELLED']).optional() }).parse(q)
+    return c.json({ invoices: await listInvoices(ctx.db, m.id, ctx.env.SOLANA_CLUSTER, { status: p.status, limit: p.limit, before: p.before }) })
   })
   app.get('/invoices/:id', auth, async (c) => {
     const m = await requireMerchant(c)
@@ -302,11 +338,13 @@ export function createApp(ctx: AppContext) {
     }),
   )
   app.post('/payments/plan', auth, async (c) => {
+    if (limitsOn) planLimiter.take(c.get('session').userId)
     const b = z.object({ intentId: z.string().uuid(), mode: z.enum(['AUTO', 'SINGLE_ASSET', 'CUSTOM']).default('AUTO'), selectedMints: z.array(Address).max(10).optional() }).parse(await c.req.json())
     const r = await generatePlan(ctx, c.get('session'), b.intentId, b)
     return c.json(json({ intent: publicIntent(r.intent), plan: r.plan, failure: r.failure, alternatives: r.alternatives, market: r.market }))
   })
   app.post('/payments/validate', auth, async (c) => {
+    if (limitsOn) planLimiter.take(c.get('session').userId)
     const b = z.object({ intentId: z.string().uuid() }).parse(await c.req.json())
     const r = await validateTransaction(ctx, c.get('session'), b.intentId)
     return c.json(json({ intent: publicIntent(r.intent), plan: r.plan, transaction: r.transaction }))
@@ -320,7 +358,10 @@ export function createApp(ctx: AppContext) {
       return { status: 200, body: { intent: publicIntent(r.intent), duplicate: r.duplicate, signature: 'signature' in r ? r.signature : null } }
     }),
   )
-  app.get('/payments', auth, async (c) => c.json({ payments: await listCustomerPayments(ctx, c.get('session').userId, Number(c.req.query('limit') ?? 25), c.req.query('before')) }))
+  app.get('/payments', auth, async (c) => {
+    const p = Page.parse(c.req.query())
+    return c.json({ payments: await listCustomerPayments(ctx, c.get('session').userId, p.limit, p.before) })
+  })
   app.get('/payments/:id', auth, async (c) => c.json(json(await getPaymentView(ctx, param(c, 'id'), c.get('session').userId))))
   app.get('/payments/:id/status', auth, async (c) => {
     const v = await getPaymentView(ctx, param(c, 'id'), c.get('session').userId)
@@ -341,6 +382,19 @@ export function createApp(ctx: AppContext) {
   })
 
   return app
+}
+
+const Page = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  before: z.string().datetime({ offset: true }).optional(),
+})
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a)
+  const y = new TextEncoder().encode(b)
+  let diff = x.length ^ y.length
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0)
+  return diff === 0
 }
 
 async function sha256Hex(s: string) {

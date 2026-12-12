@@ -36,6 +36,9 @@ export async function bootstrap(envSource: Record<string, string | undefined> = 
 
   const signingKey = env.INVOICE_SIGNING_KEY ? importKeyPair(env.INVOICE_SIGNING_KEY) : null
   const publicKeys: PublicKeyRecord[] = signingKey ? [publicRecord(signingKey)] : []
+  if (signingKey && Date.parse(signingKey.expiresAt) - Date.now() < 14 * 86_400_000) {
+    console.warn(`[signing] invoice signing key ${signingKey.keyId} expires ${signingKey.expiresAt}; rotate it (invoice creation fails after expiry)`)
+  }
   const sessionSecret = env.SUPABASE_JWT_SECRET ?? env.SESSION_JWT_SECRET ?? devSecret(env)
   return {
     env,

@@ -36,7 +36,7 @@ cd android && ./gradlew assembleRelease   # → app/build/outputs/apk/release/ap
 - [ ] Publisher wallet + dApp Store CLI submission
 
 ## Hackathon submission
-- [ ] Public GitHub repository (owner to choose a license first)
+- [x] Public GitHub repository (Apache-2.0)
 - [ ] Release APK attached to a GitHub release
 - [x] README, `.env.example`, CoinGecko and Solana Mobile integration explanations
 - [x] Test results, known limitations documented

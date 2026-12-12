@@ -316,3 +316,95 @@ describe('row level security (direct client access)', () => {
     expect(await asUser(null)).toEqual([])
   })
 })
+
+describe('audit regressions', () => {
+  it('a second wallet cannot broadcast a payment for an invoice already being paid (no double payment)', async () => {
+    const t = await makeTestApp()
+    const { cTok, invoice } = await setup(t)
+    const second = wallet(44)
+    t.chain.balances.set(second.address, [holding(NATIVE_SOL_MINT, 2_000_000_000n, 9, second.address), holding(USDC, 100_000_000n, 6, second.address)])
+    const sTok = await t.login(second)
+    const a = await toApproval(t, cTok, invoice.reference)
+    const b = await toApproval(t, sTok, invoice.reference)
+    t.chain.defaultStatus = { state: 'NOT_FOUND', blockhashExpired: false } // first payment stays in flight
+    const first = await t.call('POST', '/payments/submit', { intentId: a.intentId, signedTransaction: signWire(a.tx.wireBase64, customerW) }, cTok)
+    expect(first.body.intent.state).toBe('CONFIRMING')
+    const dup = await t.call('POST', '/payments/submit', { intentId: b.intentId, signedTransaction: signWire(b.tx.wireBase64, second) }, sTok)
+    expect(dup.status).toBe(409)
+    expect(dup.body.error.code).toBe('INVOICE_NOT_OPEN')
+    expect(t.chain.submitted).toHaveLength(1)
+  })
+
+  it('switching to a different spending profile with the same version invalidates the plan', async () => {
+    const t = await makeTestApp()
+    const { cTok, invoice } = await setup(t)
+    const { intentId, tx } = await toApproval(t, cTok, invoice.reference)
+    const created = await t.call('POST', '/spending-profiles', { name: 'Other', strategy: 'LOWEST_COST', maxSlippageBps: 50, maxPriceImpactBps: 100, maxPriceDiscrepancyBps: 300, solFeeReserveLamports: '0', maxNetworkFeeLamports: null, preferFewerConversions: false, rules: [] }, cTok)
+    expect(created.status).toBe(201)
+    expect(created.body.profile.version).toBe(1)
+    const r = await t.call('POST', '/payments/submit', { intentId, signedTransaction: signWire(tx.wireBase64, customerW) }, cTok)
+    expect(r.body.error.code).toBe('POLICY_CHANGED')
+    expect(t.chain.submitted).toHaveLength(0)
+  })
+
+  it('rejects webhook URLs pointing at private/loopback hosts and returns the secret once for public hosts', async () => {
+    const t = await makeTestApp()
+    const { mTok } = await setup(t)
+    for (const url of ['https://127.0.0.1/hook', 'https://localhost/hook', 'https://10.0.0.5/hook', 'https://169.254.169.254/latest', 'https://[::1]/x', 'http://93.184.216.34/x', 'https://user:pw@93.184.216.34/x']) {
+      const r = await t.call('PATCH', '/merchant/settings', { webhookUrl: url }, mTok)
+      expect(r.status, url).toBe(400)
+    }
+    const ok = await t.call('PATCH', '/merchant/settings', { webhookUrl: 'https://93.184.216.34/nomi' }, mTok)
+    expect(ok.status).toBe(200)
+    expect(ok.body.webhookSecret).toMatch(/^[0-9a-f]{48}$/)
+    const again = await t.call('PATCH', '/merchant/settings', { businessName: 'Renamed Café' }, mTok)
+    expect(again.body.webhookSecret).toBeNull()
+  })
+
+  it('metrics are not exposed without the operator token', async () => {
+    const t = await makeTestApp()
+    const { cTok } = await setup(t)
+    expect((await t.call('GET', '/metrics', undefined, cTok)).status).toBe(404)
+  })
+
+  it('bad pagination and malformed JSON are 400, not 500', async () => {
+    const t = await makeTestApp()
+    const { cTok, mTok } = await setup(t)
+    expect((await t.call('GET', '/payments?limit=abc', undefined, cTok)).status).toBe(400)
+    expect((await t.call('GET', '/invoices?before=not-a-date', undefined, mTok)).status).toBe(400)
+    const res = await t.app.request('/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{bad json' })
+    expect(res.status).toBe(400)
+  })
+
+  it('rate-limits unauthenticated nonce creation', async () => {
+    const t = await makeTestApp()
+    const statuses: number[] = []
+    for (let i = 0; i < 14; i++) statuses.push((await t.call('POST', '/auth/nonce', { address: otherW.address })).status)
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true)
+    expect(statuses.at(-1)).toBe(429)
+  })
+
+  it('rejects oversized request bodies', async () => {
+    const t = await makeTestApp()
+    const res = await t.app.request('/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: 'x'.repeat(100_000) }) })
+    expect(res.status).toBe(413)
+  })
+
+  it('an invoice with a payment in flight cannot be cancelled, and the payment stays under reconciliation', async () => {
+    const t = await makeTestApp()
+    const { cTok, mTok, invoice } = await setup(t)
+    const { intentId, tx } = await toApproval(t, cTok, invoice.reference)
+    t.chain.defaultStatus = { state: 'NOT_FOUND', blockhashExpired: false }
+    await t.call('POST', '/payments/submit', { intentId, signedTransaction: signWire(tx.wireBase64, customerW) }, cTok)
+    expect((await t.call('POST', `/invoices/${invoice.id}/cancel`, {}, mTok)).status).toBe(409)
+    t.chain.defaultStatus = { state: 'CONFIRMED', err: null, slot: '77' }
+    await reconcileAll(t.ctx)
+    expect((await t.call('GET', `/payments/${intentId}/status`, undefined, cTok)).body.intent.state).toBe('SETTLED')
+  })
+
+  it('schema_migrations has row level security enabled', async () => {
+    const t = await makeTestApp()
+    const [r] = await t.db.query("select relrowsecurity from pg_class where relname = 'schema_migrations'")
+    expect(r.relrowsecurity).toBe(true)
+  })
+})

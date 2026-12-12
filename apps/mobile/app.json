@@ -2,23 +2,31 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0E1116",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "package": "com.anonymous.expo_kit_wallet",
-      "predictiveBackGestureEnabled": false
+      "package": "app.nomi.seeker",
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "experiments": {
       "reactCompiler": true,
-      "typedRoutes": true
+      "typedRoutes": false
     },
     "icon": "./assets/images/icon.png",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
-    "name": "Expo Kit Wallet",
+    "ios": {},
+    "name": "Nomi",
     "orientation": "portrait",
     "plugins": [
       [
@@ -36,18 +44,27 @@
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#0E1116"
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Nomi uses the camera only to scan merchant invoice QR codes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-secure-store"
     ],
-    "scheme": "expo-kit-wallet",
-    "slug": "expo-kit-wallet",
-    "userInterfaceStyle": "automatic",
-    "web": {
-      "favicon": "./assets/images/favicon.png",
-      "output": "static"
+    "scheme": "nomi",
+    "slug": "nomi",
+    "userInterfaceStyle": "light",
+    "version": "0.1.0",
+    "extra": {
+      "apiUrl": "http://10.0.2.2:8787",
+      "cluster": "devnet"
     }
   }
 }

@@ -13,3 +13,4 @@ apps/mobile/ios/
 credentials.json
 keys/
 .DS_Store
+dist-android/

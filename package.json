@@ -6,7 +6,8 @@
   "description": "Nomi: portfolio-aware spending intelligence and payment execution on Solana",
   "workspaces": [
     "packages/*",
-    "services/*"
+    "services/*",
+    "apps/*"
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -14,7 +15,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "api:dev": "npm run dev -w @nomi/api",
     "api:start": "npm run start -w @nomi/api",
-    "optimizer:compare": "tsx scripts/optimizer-comparison.ts"
+    "optimizer:compare": "tsx scripts/optimizer-comparison.ts",
+    "mobile:typecheck": "npm run typecheck -w @nomi/mobile"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

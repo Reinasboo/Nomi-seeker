@@ -29,7 +29,7 @@ Severity reflects demonstrated impact, using the anchors in the audit methodolog
 | Mobile: fixed idempotency key on intent creation replayed a stale (e.g. cancelled) intent forever | Removed (endpoint is idempotent by design) |
 | Mobile: if the submit request failed in transit the app polled "Checking status" forever with an unsent signed transaction | "Send again" re-submits the same signed bytes (server verifies identity; never double-broadcasts) |
 | Mobile: release builds accepted a cleartext `http` API URL | Non-dev builds require `https://` or payments are disabled |
-| Test infra: Vitest stale-module flake on Windows | `npm test` clears Vitest caches before running |
+| Test infra: Vitest stale-module flake on Windows | Root cause was a lowercase Windows drive letter; `npm test` normalizes it |
 
 ## Production guards added
 `NODE_ENV=production` now refuses a non-https `PUBLIC_APP_URL` (in addition to requiring `DATABASE_URL`, a session secret and live market data) and warns on mainnet without a dedicated RPC or Jupiter key, and on `CORS_ORIGINS=*`.

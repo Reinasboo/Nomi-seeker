@@ -63,7 +63,7 @@ export const DEFAULT_TUNING: EngineTuning = {
   stablecoinPreferenceBps: 100,
   preserveSelectedBps: 200,
   spendFirstBonusBps: 50,
-  quoteTtlMs: 30_000,
+  quoteTtlMs: 60_000, // time to review the plan; validation re-quotes and opens a fresh approval window
   maxFirmQuoteIterations: 3,
   basketMaxAccountsPerSwap: 26,
 }

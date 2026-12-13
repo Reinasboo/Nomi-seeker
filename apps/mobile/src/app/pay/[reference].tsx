@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Pressable, View } from 'react-native'
 import { api, ApiError, type PublicIntent, type ValidatedTransaction } from '@/lib/api'
 import { amount, bps, fiat, shortAddr, stateLabel, timeLeft, tokenLabel, usd } from '@/lib/format'
-import { decodeWire, encodeSigned, SigningRefused, verifyBeforeSigning } from '@/lib/payment-signing'
+import { decodeWire, encodeSigned, verifyBeforeSigning } from '@/lib/payment-signing'
 import { useSession } from '@/lib/session'
 import { prefs } from '@/lib/storage'
 import { Banner, Button, Card, ClusterBadge, Divider, ErrorView, Header, IconButton, Loading, MarketAttribution, Pill, Row, Screen, Section, Segmented, Text, ToggleRow } from '@/ui/components'
@@ -113,16 +113,19 @@ export default function Pay() {
     if (!tx || !intentId.current || !s.wallet) return
     setError(null)
     setStep('signing')
+    let handedToNomi = false
     try {
       const unsigned = decodeWire(tx.wireBase64)
       const signed = await mwa.signTransactions(unsigned)
-      const signedWire = encodeSigned(unsigned, signed, s.wallet)
+      const wire = encodeSigned(unsigned, signed, s.wallet)
       prefs.setPendingPayment({ intentId: intentId.current, reference })
-      setSignedWire(signedWire)
-      const r = await api.submit(intentId.current, signedWire)
+      setSignedWire(wire)
+      handedToNomi = true
+      const r = await api.submit(intentId.current, wire)
       setIntent(r.intent)
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      setStep(r.intent.state === 'SETTLED' || r.intent.terminal ? 'final' : 'confirming')
+      if (r.intent.state === 'SETTLED') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      if (r.intent.terminal) prefs.setPendingPayment(null)
+      setStep(r.intent.terminal ? 'final' : 'confirming')
     } catch (e) {
       const msg = (e as Error).message ?? ''
       if (/cancel|declin|reject/i.test(msg) && !(e instanceof ApiError)) {
@@ -131,7 +134,13 @@ export default function Pay() {
         return
       }
       setError(e)
-      setStep(e instanceof SigningRefused ? 'approve' : 'confirming')
+      // Before hand-off nothing was sent: stay on approval. A 4xx means the server refused it (expired quote, changed
+      // rules, invoice taken). Only an unknown outcome needs status polling.
+      if (!handedToNomi) setStep('approve')
+      else if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+        prefs.setPendingPayment(null)
+        setStep('failure')
+      } else setStep('confirming')
     }
   }
 
@@ -140,12 +149,16 @@ export default function Pay() {
     if (step !== 'confirming' || !intentId.current) return
     let stopped = false
     let n = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // A single chain: resuming the app replaces the scheduled poll instead of starting another loop.
     const poll = async () => {
       if (stopped) return
+      clearTimeout(timer)
       try {
         const r = await api.paymentStatus(intentId.current!)
+        if (stopped) return
         setIntent(r.intent)
-        if (r.intent.terminal || r.intent.state === 'SETTLED') {
+        if (r.intent.terminal) {
           prefs.setPendingPayment(null)
           setStep('final')
           return
@@ -154,12 +167,14 @@ export default function Pay() {
         // transient; keep polling within bounds
       }
       n++
-      setTimeout(poll, n < 20 ? 2500 : 8000)
+      clearTimeout(timer)
+      timer = setTimeout(poll, n < 20 ? 2500 : 8000)
     }
     void poll()
     const sub = AppState.addEventListener('change', (st) => st === 'active' && void poll())
     return () => {
       stopped = true
+      clearTimeout(timer)
       sub.remove()
     }
   }, [step])
@@ -208,18 +223,22 @@ export default function Pay() {
     <Screen
       footer={
         step === 'invoice' ? (
-          <Button label={s.signedIn ? 'See how Nomi will pay' : 'Connect wallet to continue'} onPress={() => (s.signedIn ? void makePlan() : void s.signIn().then(() => makePlan()))} disabled={expired || invoice.status !== 'OPEN' || crossNetwork || sigCheck?.result?.valid === false} />
+          <Button label={s.signedIn ? 'See how Nomi will pay' : 'Connect wallet to continue'} onPress={() => (s.signedIn ? void makePlan() : void s.signIn().then(() => makePlan()).catch(setError))} disabled={expired || invoice.status !== 'OPEN' || crossNetwork || sigCheck?.result?.valid === false} />
         ) : step === 'plan' && plan ? (
-          <Button label="Review payment" onPress={() => void review()} disabled={quoteLeft === 'expired'} />
+          quoteLeft === 'expired' ? <Button label="Get a fresh quote" onPress={() => void makePlan()} /> : <Button label="Review payment" onPress={() => void review()} />
         ) : step === 'approve' && plan && tx ? (
           <>
+            {quoteLeft === 'expired' ? <Button label="Get a fresh quote" variant="secondary" onPress={() => void makePlan()} /> : null}
             <Button label="Approve in wallet" icon="finger-print-outline" onPress={() => void approve()} disabled={(plan.requiresAdditionalConfirmation && !confirmedWarning) || quoteLeft === 'expired' || s.accountMismatch} accessibilityHint="Opens your wallet to authorize this exact transaction" />
             <Button label="Back to plan" variant="ghost" onPress={() => setStep('plan')} />
           </>
         ) : step === 'failure' ? (
           <Button label="Try again" variant="secondary" onPress={() => void makePlan()} />
         ) : step === 'final' ? (
-          <Button label="Done" onPress={() => router.replace('/')} />
+          <>
+            {intent && ['FAILED', 'QUOTE_EXPIRED', 'REJECTED'].includes(intent.state) && !expired && invoice.status === 'OPEN' ? <Button label="Try again" onPress={() => void makePlan()} /> : null}
+            <Button label="Done" variant="secondary" onPress={() => router.replace('/')} />
+          </>
         ) : undefined
       }
     >

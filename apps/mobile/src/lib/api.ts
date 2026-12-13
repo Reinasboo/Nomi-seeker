@@ -123,7 +123,7 @@ export const api = {
       'GET',
       '/merchant/dashboard',
     ),
-  updateMerchant: (patch: { businessName?: string; businessDescription?: string; webhookUrl?: string | null; newWalletProof?: { address: string; message: string; signature: string } }) => req<{ merchant: MerchantRecord }>('PATCH', '/merchant/settings', patch),
+  updateMerchant: (patch: { businessName?: string; businessDescription?: string; webhookUrl?: string | null; newWalletProof?: { address: string; message: string; signature: string } }) => req<{ merchant: MerchantRecord; webhookSecret: string | null }>('PATCH', '/merchant/settings', patch),
   setAcceptance: (p: Omit<MerchantAcceptancePolicy, 'version' | 'settlementMint'>) => req<{ acceptance: MerchantAcceptancePolicy }>('POST', '/merchant/acceptance-rules', p),
   createInvoice: (p: { amount: string; currency: 'USD' | 'EUR' | 'GBP'; description?: string; reference?: string; expiresInMinutes?: number }, idempotencyKey: string) =>
     req<{ invoice: Invoice; paymentUrl: string; qrPayload: string }>('POST', '/invoices', p, { idempotencyKey }),

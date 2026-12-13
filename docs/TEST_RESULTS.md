@@ -47,8 +47,8 @@ Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exact
 6. EUR exchange rate rendered with trailing zeros (API test).
 7. 8 React Compiler lint errors (setState in effects, impure calls during render) → refactored.
 
-## Known test-infrastructure issue
-Vitest 5 on Windows intermittently failed to load suites with `TypeError: Cannot read properties of undefined (reading 'config')` immediately after file changes or installs. Fixed by clearing Vitest caches before every run (`scripts/clean-test-cache.mjs`, wired into `npm test`). Recorded results above are from clean runs.
+## Resolved test-infrastructure issue
+Suites sometimes failed to load with `Cannot read properties of undefined (reading 'config')`. Cause: a lowercase drive letter in the working directory (`c:\\` fails every time, `C:\\` passes every time), which loads Vitest twice. An earlier note here blamed Vitest's cache; that was wrong. `npm test` now normalizes the path.
 
 ## Not automated (manual / device)
 MWA flows on a real wallet, camera scanning, deep links, app restoration, release APK install — see DEVICE_VALIDATION.md. A real signed mainnet or devnet payment has not been executed.

@@ -9,13 +9,15 @@ import { color } from '@/ui/theme'
 
 export default function Business() {
   const q = useQuery({ queryKey: ['merchant'], queryFn: api.merchant })
+  // Held here, not in the form: the form remounts when the webhook URL changes and the secret is sent only once.
+  const [webhookSecret, setWebhookSecret] = useState<string | null>(null)
   if (q.isLoading) return <Screen><Loading label="Loading business settings" /></Screen>
   if (q.error) return <Screen><ErrorView error={q.error} onRetry={() => void q.refetch()} /></Screen>
   const m = q.data!.merchant
-  return <BusinessForm key={`${m.businessName}|${m.webhookUrl}|${m.wallet?.id}`} merchant={m} />
+  return <BusinessForm key={`${m.businessName}|${m.webhookUrl}|${m.wallet?.id}`} merchant={m} webhookSecret={webhookSecret} onWebhookSecret={setWebhookSecret} />
 }
 
-function BusinessForm({ merchant }: { merchant: MerchantRecord }) {
+function BusinessForm({ merchant, webhookSecret, onWebhookSecret }: { merchant: MerchantRecord; webhookSecret: string | null; onWebhookSecret: (s: string | null) => void }) {
   const s = useSession()
   const qc = useQueryClient()
   const notes = useQuery({ queryKey: ['notifications'], queryFn: api.notifications })
@@ -66,7 +68,13 @@ function BusinessForm({ merchant }: { merchant: MerchantRecord }) {
       <Section title="Notifications">
         <Card>
           <Field label="Webhook URL (https)" value={webhook} onChangeText={setWebhook} keyboardType="url" placeholder="https://example.com/nomi" hint="Sent only after settlement is verified on-chain. Signed with HMAC-SHA256 (x-nomi-signature)." />
-          <Button label="Save webhook" variant="secondary" loading={busy === 'webhook'} onPress={() => void run('webhook', () => api.updateMerchant({ webhookUrl: webhook || null }), 'Webhook saved')} />
+          <Button label="Save webhook" variant="secondary" loading={busy === 'webhook'} onPress={() => void run('webhook', async () => onWebhookSecret((await api.updateMerchant({ webhookUrl: webhook || null })).webhookSecret), 'Webhook saved')} />
+          {webhookSecret ? (
+            <>
+              <Banner tone="warning" title="Copy this signing secret now" body="It is shown once. Use it on your server to verify x-nomi-signature. Saving the webhook again creates a new one." />
+              <Text v="mono" selectable>{webhookSecret}</Text>
+            </>
+          ) : null}
           {(notes.data?.notifications ?? []).slice(0, 5).map((n) => (
             <Row key={n.id} label={n.kind} sub={when(n.created_at)} value={n.payload?.invoiceReference ?? ''} />
           ))}

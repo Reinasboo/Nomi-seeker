@@ -4,7 +4,9 @@
  * Scope boundary: this protects the integrity of Nomi's own invoice records (merchant destination, amount,
  * mint, expiry). It does NOT make Solana transactions or MWA authorization post-quantum secure.
  *
- * Primitives come from audited libraries (@noble/curves, @noble/post-quantum, @noble/hashes); nothing here
+ * Primitives come from @noble/curves and @noble/hashes (independently audited) and @noble/post-quantum (self-audited
+ * by its author, NOT independently audited as of 0.8). Both signatures are required, so a flaw in the ML-DSA code alone
+ * cannot forge an invoice. Nothing here
  * implements cryptography itself. Private keys live only on the server.
  */
 import { ed25519 } from '@noble/curves/ed25519.js'

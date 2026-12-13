@@ -16,8 +16,8 @@
 | 12 | Settlement verified from parsed transaction token balances + memo | Independent of client callbacks and Jupiter's response | Requires RPC with transaction history |
 | 13 | Swaps disabled on devnet | Jupiter has no devnet liquidity; requesting mainnet routes for devnet would be wrong | Devnet demo is direct-USDC only |
 | 14 | USD invoices settle 1:1 in USDC (CoinGecko USDC/USD recorded for transparency); EUR/GBP use CoinGecko USDC rate fixed for invoice life | Predictable merchant settlement, explicit policy | USDC de-peg risk is the customer's/merchant's, disclosed |
-| 15 | Hybrid invoice signatures with `@noble/post-quantum` ML-DSA-65 + `@noble/curves` Ed25519, ML-DSA context `nomi-invoice-v1` | Audited libraries; downgrade-resistant (both required) | 3,309-byte signatures in invoice records |
+| 15 | Hybrid invoice signatures with `@noble/post-quantum` ML-DSA-65 + `@noble/curves` Ed25519, ML-DSA context `nomi-invoice-v1` | `@noble/curves` is independently audited; `@noble/post-quantum` is only self-audited, which is why both signatures are required | 3,309-byte signatures in invoice records |
 | 16 | Soft preference weights (bps) separate from hard rules | Preferences can only rank, never admit an excluded asset | Weights are configuration, documented in `defaults.ts` |
 | 17 | Optimizer subset search, not LP | Few assets per wallet (exhaustive ≤ 2^n with small n), deterministic, explainable | Exponential in n; capped by eligibility filter |
-| 18 | Vitest `fsModuleCache: false`, `pool: 'forks'` | Intermittent "reading 'config'" failures right after file changes on Windows | Slightly slower test startup |
+| 18 | `npm test` runs Vitest through `scripts/test.mjs`, which normalizes the drive letter | On Windows a lowercase `c:\\` working directory loads Vitest twice and every suite fails with "reading 'config'" | Call `npm test`, not `npx vitest`, from such shells |
 | 19 | Did not install JDK/Android SDK locally | C: has 12 GB free (96% used); toolchain + RN build needs ~6–10 GB | APK must be built via EAS or on another machine |

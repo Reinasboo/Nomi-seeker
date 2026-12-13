@@ -205,11 +205,15 @@ async function loadPlan(db: Db, planId: string): Promise<{ plan: PaymentPlan; ro
 
 // ───────────────────────────── validate (build + inspect + simulate) ─────────────────────────────
 
+/** Time to read the approval screen and confirm in the wallet. Kept under a blockhash lifetime (~60-90 s). */
+const APPROVAL_WINDOW_MS = 60_000
+
 export async function validateTransaction(ctx: AppContext, session: { userId: string; wallet: string }, intentId: string) {
   const { db, env } = ctx
   let intent = await loadIntent(db, intentId, session.userId)
   if (intent.status !== 'BUILDING_PAYMENT_PLAN' || !intent.current_plan_id) throw new NomiError('CONFLICT', `Cannot validate a payment in state ${intent.status}`)
-  const { plan } = await loadPlan(db, intent.current_plan_id)
+  const { plan: reviewed } = await loadPlan(db, intent.current_plan_id)
+  let plan = reviewed
   if (Date.parse(plan.quoteExpiry) <= ctx.now()) {
     intent = await transition(db, intent, 'REJECTED', session.userId, { reason: 'plan expired before validation' }, { failure: { code: 'QUOTE_EXPIRED', message: 'Plan expired; generate a new one' } })
     throw new NomiError('QUOTE_EXPIRED', 'This plan has expired. Generate a new one.')
@@ -235,11 +239,15 @@ export async function validateTransaction(ctx: AppContext, session: { userId: st
         maxComputeUnitPriceMicroLamports: env.MAX_CU_PRICE_MICROLAMPORTS,
       }),
     )
-    await db.query('update payment_quotes set unsigned_transaction = $2, transaction_expectation = $3, last_valid_block_height = $4 where plan_id = $1', [
+    // The build used a fresh blockhash and re-checked every minimum output, so approval gets its own full window.
+    plan = { ...plan, quoteExpiry: new Date(Math.min(ctx.now() + APPROVAL_WINDOW_MS, Date.parse(inv.expiresAt))).toISOString() }
+    await db.query('update payment_quotes set unsigned_transaction = $2, transaction_expectation = $3, last_valid_block_height = $4, quote_data = $5, quote_expiry = $6 where plan_id = $1', [
       plan.planId,
       built.wireBase64,
       serializeExpected(built.expected),
       built.lastValidBlockHeight,
+      plan,
+      plan.quoteExpiry,
     ])
     intent = await transition(db, intent, 'AWAITING_APPROVAL', session.userId, { sizeBytes: built.sizeBytes, units: built.simulation.unitsConsumed })
     ctx.metrics.inc('tx.validated')

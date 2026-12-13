@@ -10,7 +10,11 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; cluster?
 export const API_URL: string = process.env.EXPO_PUBLIC_NOMI_API_URL ?? extra.apiUrl ?? 'http://10.0.2.2:8787'
 export const EXPECTED_CLUSTER: Cluster = (process.env.EXPO_PUBLIC_NOMI_CLUSTER as Cluster | undefined) ?? extra.cluster ?? 'devnet'
 
-export const APP_IDENTITY = { name: 'Nomi', uri: 'https://nomi.app', icon: 'favicon.ico' } as const
+/**
+ * Identity shown by the wallet. It must be a domain the project controls: the deployed API origin, or the public
+ * repository until one exists. Never a placeholder domain owned by someone else.
+ */
+export const APP_IDENTITY = { name: 'Nomi', uri: API_URL.startsWith('https://') ? new URL(API_URL).origin : 'https://github.com/Reinasboo/Nomi-seeker' }
 
 export function rpcUrl(cluster: Cluster) {
   return cluster === 'mainnet-beta' ? 'https://api.mainnet-beta.solana.com' : 'https://api.devnet.solana.com'

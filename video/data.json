@@ -1,0 +1,450 @@
+{
+ "capturedAt": "2026-12-13T08:21:09.984Z",
+ "plan": "public",
+ "holdings": [
+  {
+   "mint": "So11111111111111111111111111111111111111112",
+   "account": "GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb",
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "decimals": 9,
+   "amount": "4200000000",
+   "isNative": true,
+   "frozen": false
+  },
+  {
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "account": "GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb",
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "decimals": 6,
+   "amount": "37500000",
+   "isNative": false,
+   "frozen": false
+  },
+  {
+   "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+   "account": "GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb",
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "decimals": 6,
+   "amount": "240000000",
+   "isNative": false,
+   "frozen": false
+  },
+  {
+   "mint": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+   "account": "GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb",
+   "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+   "decimals": 6,
+   "amount": "1200000000",
+   "isNative": false,
+   "frozen": false
+  }
+ ],
+ "market": [
+  {
+   "mint": "So11111111111111111111111111111111111111112",
+   "provider": "geckoterminal",
+   "coingeckoId": "wrapped-solana",
+   "symbol": "SOL",
+   "name": "Wrapped SOL",
+   "priceUsd": "58.2167062194",
+   "priceTimestamp": "2026-12-13T08:21:03.372Z",
+   "liquidityUsd": "15664131135.82",
+   "volume24hUsd": "1653381242.84",
+   "priceChange24hPct": null,
+   "topPoolAddress": "7Bqxw8DRkHJc1iGcxbXJFqH9NPtJABetRSFQJsPEYaJp",
+   "poolCount": 1,
+   "fetchedAt": "2026-12-13T08:21:03.372Z",
+   "dataQuality": "OK",
+   "cached": false,
+   "notes": [
+    "GeckoTerminal does not return a per-price timestamp; priceTimestamp is the observation time."
+   ]
+  },
+  {
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "provider": "geckoterminal",
+   "coingeckoId": "usd-coin",
+   "symbol": "USDC",
+   "name": "USD Coin",
+   "priceUsd": "0.9986657404",
+   "priceTimestamp": "2026-12-13T08:21:03.372Z",
+   "liquidityUsd": "297527783.52",
+   "volume24hUsd": "306064471.26",
+   "priceChange24hPct": null,
+   "topPoolAddress": "EXWom7T6j3jM7vU8CFRA7Bxjdxi2woKmoSNscYxx2NgB",
+   "poolCount": 1,
+   "fetchedAt": "2026-12-13T08:21:03.372Z",
+   "dataQuality": "OK",
+   "cached": false,
+   "notes": [
+    "GeckoTerminal does not return a per-price timestamp; priceTimestamp is the observation time."
+   ]
+  },
+  {
+   "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+   "provider": "geckoterminal",
+   "coingeckoId": "jupiter-exchange-solana",
+   "symbol": "JUP",
+   "name": "Jupiter",
+   "priceUsd": "0.2076293374",
+   "priceTimestamp": "2026-12-13T08:21:03.372Z",
+   "liquidityUsd": "2905891.54",
+   "volume24hUsd": "3199077.54",
+   "priceChange24hPct": null,
+   "topPoolAddress": "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg",
+   "poolCount": 1,
+   "fetchedAt": "2026-12-13T08:21:03.372Z",
+   "dataQuality": "OK",
+   "cached": false,
+   "notes": [
+    "GeckoTerminal does not return a per-price timestamp; priceTimestamp is the observation time."
+   ]
+  },
+  {
+   "mint": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+   "provider": "geckoterminal",
+   "coingeckoId": "mango-markets",
+   "symbol": "MNGO",
+   "name": "Mango",
+   "priceUsd": "0.02910080027",
+   "priceTimestamp": "2026-12-13T08:21:03.372Z",
+   "liquidityUsd": "29146.46",
+   "volume24hUsd": "46.6",
+   "priceChange24hPct": null,
+   "topPoolAddress": "34tFULRrRwh4bMcBLPtJaNqqe5pVgGZACi5sR8Xz95KC",
+   "poolCount": 1,
+   "fetchedAt": "2026-12-13T08:21:03.372Z",
+   "dataQuality": "OK",
+   "cached": false,
+   "notes": [
+    "GeckoTerminal does not return a per-price timestamp; priceTimestamp is the observation time."
+   ]
+  }
+ ],
+ "result": {
+  "ok": true,
+  "plan": {
+   "planId": "plan_16b3f6428b4d778482388512",
+   "invoiceId": "film",
+   "walletAddress": "GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb",
+   "cluster": "mainnet-beta",
+   "settlementMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "requiredSettlementAmount": "24500000",
+   "contributions": [
+    {
+     "inputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "symbol": "USDC",
+     "inputAmount": "12475689",
+     "decimals": 6,
+     "expectedOutput": "12475689",
+     "minimumOutput": "12475689",
+     "referenceValueMicroUsd": "12459033",
+     "priceImpactBps": 0,
+     "route": "direct",
+     "quoteId": "direct",
+     "maxAccounts": null
+    },
+    {
+     "inputMint": "So11111111111111111111111111111111111111112",
+     "symbol": "SOL",
+     "inputAmount": "208291156",
+     "decimals": 9,
+     "expectedOutput": "12084735",
+     "minimumOutput": "12024311",
+     "referenceValueMicroUsd": "12126024",
+     "priceImpactBps": 1,
+     "route": "swap",
+     "quoteId": "q_1031c8b9cccf2005cfdd4e7b",
+     "maxAccounts": null
+    }
+   ],
+   "guaranteedSettlementOutput": "24500000",
+   "expectedSettlementOutput": "24560424",
+   "estimatedNetworkFeeLamports": "2144280",
+   "estimatedSwapCostMicroUsd": "57423",
+   "totalExpectedCostMicroUsd": "182255",
+   "remainingBalances": [
+    {
+     "mint": "So11111111111111111111111111111111111111112",
+     "amount": "3989564564",
+     "protected": "50000000"
+    },
+    {
+     "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "amount": "25024311",
+     "protected": "25000000"
+    },
+    {
+     "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+     "amount": "240000000",
+     "protected": "0"
+    },
+    {
+     "mint": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+     "amount": "1200000000",
+     "protected": "0"
+    }
+   ],
+   "protectedBalancesSatisfied": true,
+   "merchantPolicySatisfied": true,
+   "executionFeasible": true,
+   "requiresAdditionalConfirmation": false,
+   "decisions": [
+    {
+     "mint": "So11111111111111111111111111111111111111112",
+     "symbol": "SOL",
+     "status": "ELIGIBLE",
+     "reasons": [
+      "ROUTE_OK"
+     ],
+     "explanation": "SOL has an executable route within your slippage and price-impact limits.",
+     "evidence": {
+      "coingeckoId": "wrapped-solana",
+      "referencePriceUsd": "58.2167062194",
+      "priceTimestamp": "2026-12-13T08:21:03.372Z",
+      "liquidityUsd": "15664131135.82",
+      "volume24hUsd": "1653381242.84",
+      "dataQuality": "OK",
+      "provider": "geckoterminal"
+     },
+     "balance": {
+      "total": "4200000000",
+      "protected": "50000000",
+      "feeReserve": "12144280",
+      "maxSpendable": "4137855720"
+     },
+     "policyVersion": 1,
+     "merchantPolicyVersion": 1,
+     "decidedAt": "2026-12-13T08:21:04.334Z"
+    },
+    {
+     "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+     "symbol": "USDC",
+     "status": "ELIGIBLE",
+     "reasons": [
+      "SETTLEMENT_ASSET"
+     ],
+     "explanation": "USDC is the merchant's settlement asset, so it can be paid directly without a swap.",
+     "evidence": {
+      "coingeckoId": "usd-coin",
+      "referencePriceUsd": "0.9986657404",
+      "priceTimestamp": "2026-12-13T08:21:03.372Z",
+      "liquidityUsd": "297527783.52",
+      "volume24hUsd": "306064471.26",
+      "dataQuality": "OK",
+      "provider": "geckoterminal"
+     },
+     "balance": {
+      "total": "37500000",
+      "protected": "25000000",
+      "feeReserve": "0",
+      "maxSpendable": "12500000"
+     },
+     "policyVersion": 1,
+     "merchantPolicyVersion": 1,
+     "decidedAt": "2026-12-13T08:21:04.334Z"
+    },
+    {
+     "mint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+     "symbol": "JUP",
+     "status": "EXCLUDED",
+     "reasons": [
+      "USER_PROHIBITED"
+     ],
+     "explanation": "JUP is excluded because your rules say never to spend it.",
+     "evidence": {
+      "coingeckoId": "jupiter-exchange-solana",
+      "referencePriceUsd": "0.2076293374",
+      "priceTimestamp": "2026-12-13T08:21:03.372Z",
+      "liquidityUsd": "2905891.54",
+      "volume24hUsd": "3199077.54",
+      "dataQuality": "OK",
+      "provider": "geckoterminal"
+     },
+     "balance": {
+      "total": "240000000",
+      "protected": "0",
+      "feeReserve": "0",
+      "maxSpendable": "240000000"
+     },
+     "policyVersion": 1,
+     "merchantPolicyVersion": 1,
+     "decidedAt": "2026-12-13T08:21:04.334Z"
+    },
+    {
+     "mint": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+     "symbol": "MNGO",
+     "status": "EXCLUDED",
+     "reasons": [
+      "LIQUIDITY_INSUFFICIENT"
+     ],
+     "explanation": "MNGO is excluded because its on-chain liquidity ($29,146.46) is below the required $50,000.",
+     "evidence": {
+      "coingeckoId": "mango-markets",
+      "referencePriceUsd": "0.02910080027",
+      "priceTimestamp": "2026-12-13T08:21:03.372Z",
+      "liquidityUsd": "29146.46",
+      "volume24hUsd": "46.6",
+      "dataQuality": "OK",
+      "provider": "geckoterminal"
+     },
+     "balance": {
+      "total": "1200000000",
+      "protected": "0",
+      "feeReserve": "0",
+      "maxSpendable": "1200000000"
+     },
+     "policyVersion": 1,
+     "merchantPolicyVersion": 1,
+     "decidedAt": "2026-12-13T08:21:04.334Z"
+    }
+   ],
+   "decisionReasons": [
+    "Your “Stablecoins first” strategy was applied: stablecoins are preferred before volatile assets.",
+    "12.475689 USDC is paid directly as the settlement asset (≈$12.46).",
+    "0.208291156 SOL (≈$12.13 reference) is swapped for at least 12.024311 of the settlement asset, with 1 bps price impact.",
+    "Your protected SOL of 0.05 is not touched.",
+    "Your protected USDC of 25 is not touched.",
+    "JUP is excluded because your rules say never to spend it.",
+    "MNGO is excluded because its on-chain liquidity ($29,146.46) is below the required $50,000."
+   ],
+   "objectiveScore": "426164",
+   "spendingProfileVersion": 1,
+   "merchantPolicyVersion": 1,
+   "marketDataTimestamp": "2026-12-13T08:21:03.372Z",
+   "quoteExpiry": "2026-12-13T08:22:04.334Z",
+   "createdAt": "2026-12-13T08:21:04.334Z"
+  },
+  "alternatives": []
+ },
+ "context": {
+  "mint": "So11111111111111111111111111111111111111112",
+  "fetchedAt": "2026-12-13T08:21:07.933Z",
+  "pools": [
+   {
+    "address": "7Bqxw8DRkHJc1iGcxbXJFqH9NPtJABetRSFQJsPEYaJp",
+    "name": "MONERO / SOL",
+    "dex": "raydium-clmm",
+    "reserveUsd": "1697169782.59",
+    "volume24hUsd": "5241066.51"
+   },
+   {
+    "address": "HWwd82pM8UbLybbBMfCnBKJNikThREAF8nHTh9Jp9g8c",
+    "name": "MONERO / SOL",
+    "dex": "raydium-clmm",
+    "reserveUsd": "1848104566.82",
+    "volume24hUsd": "4343579.34"
+   },
+   {
+    "address": "E7g5wowF7tcqNgsdtBkrYxaR4vCKL1WpqUYtkskPRGya",
+    "name": "MONERO / SOL",
+    "dex": "raydium-clmm",
+    "reserveUsd": "918390304.89",
+    "volume24hUsd": "4133829.21"
+   },
+   {
+    "address": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+    "name": "SOL / USDC",
+    "dex": "orca",
+    "reserveUsd": "14301827.12",
+    "volume24hUsd": "36273391.43"
+   },
+   {
+    "address": "Fr6uTSBjbdHDvKtX2QTc3QBcoit74zwwfr7kLo4KKHjZ",
+    "name": "NBR / SOL",
+    "dex": "raydium-clmm",
+    "reserveUsd": "122032080.75",
+    "volume24hUsd": "2724651.97"
+   }
+  ],
+  "dailyVolatilityPct": null,
+  "priceChange24hPct": "0.75",
+  "trades24h": {
+   "buys": 88,
+   "sells": 193
+  },
+  "holders": {
+   "count": 3926341,
+   "top10Pct": "59.4027"
+  },
+  "mintAuthority": "no",
+  "freezeAuthority": "no",
+  "gtScore": 89.6103896103896,
+  "gtVerified": true,
+  "notes": []
+ },
+ "candles": [
+  {
+   "t": 1797120000,
+   "o": 260.14611308832605,
+   "h": 262.5906669951451,
+   "l": 256.8098024111157,
+   "c": 262.5906669951451,
+   "v": 2816854.1883020285
+  },
+  {
+   "t": 1797033600,
+   "o": 258.2315192184298,
+   "h": 262.9944712954313,
+   "l": 258.16447693389375,
+   "c": 260.14611308832605,
+   "v": 2582952.4103708207
+  },
+  {
+   "t": 1796947200,
+   "o": 262.09799941405794,
+   "h": 264.57841939794747,
+   "l": 252.80835371080832,
+   "c": 258.2315192184298,
+   "v": 7659582.187426348
+  },
+  {
+   "t": 1796860800,
+   "o": 280.6179611158555,
+   "h": 280.6179611158555,
+   "l": 260.721552461012,
+   "c": 262.09799941405794,
+   "v": 2206371.3690344393
+  },
+  {
+   "t": 1796774400,
+   "o": 279.12022375281305,
+   "h": 282.9750222485885,
+   "l": 274.9769885766568,
+   "c": 280.6179611158555,
+   "v": 2602643.4590675174
+  }
+ ],
+ "mngo": {
+  "mint": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+  "fetchedAt": "2026-12-13T08:21:09.984Z",
+  "pools": [],
+  "dailyVolatilityPct": null,
+  "priceChange24hPct": null,
+  "trades24h": null,
+  "holders": null,
+  "mintAuthority": null,
+  "freezeAuthority": null,
+  "gtScore": null,
+  "gtVerified": null,
+  "notes": [
+   "Pools unavailable: CoinGecko rate limited (onchain/token-pools)",
+   "Token info unavailable: CoinGecko rate limited (onchain/token-info)"
+  ]
+ },
+ "usage": {
+  "requests": 11,
+  "failures": 2,
+  "rateLimited": 6,
+  "retries": 4,
+  "cacheHits": 0,
+  "cacheMisses": 4,
+  "totalLatencyMs": 4311,
+  "byEndpoint": {
+   "onchain/tokens-multi": 1,
+   "onchain/token-pools": 4,
+   "onchain/token-info": 4,
+   "onchain/pool-ohlcv": 2
+  }
+ }
+}

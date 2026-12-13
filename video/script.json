@@ -1,0 +1,13 @@
+[
+ ["hook","There's money in your wallet. So why can't you buy a coffee?"],
+ ["problem","Because it's scattered. Some SOL. Some dollars. A few tokens. And the merchant only wants one thing. So now you're a trader, standing at a counter. Which one do I sell? How much? Will it even go through?"],
+ ["reveal","This is Nomi. Many assets in. One payment out."],
+ ["flow","Scan the invoice. Nomi reads your wallet, follows your rules, and builds the payment for you. You asked to always keep twenty-five dollars in stablecoins, so it only uses what's above that, and covers the rest with a little SOL. Every choice is explained before you sign. And the merchant receives exactly what's on the invoice."],
+ ["gecko","But how does Nomi know which tokens to trust with your payment? CoinGecko. And not as a price ticker in the corner. CoinGecko is the decision engine."],
+ ["gates","Every asset has to pass four checks. Identity. Is this really the token it claims to be, matched by its mint address? Liquidity. Is there real depth in its on-chain pools? Freshness. Is this data less than two minutes old? And fairness. Does the live swap quote agree with CoinGecko's reference price?"],
+ ["mango","Here it is, on live data. This wallet holds Mango. CoinGecko shows twenty-nine thousand dollars of liquidity. The rule says fifty. So Nomi leaves it out, tells you exactly why, and builds the payment without it. CoinGecko even prices every euro and pound invoice. Take it away, and Nomi won't touch a volatile token at all."],
+ ["tx","Then everything becomes one Solana transaction. Two swaps, routed through Jupiter. One payment. One signature. Either all of it happens, or none of it does. Simulated against live mainnet, the merchant's balance rises by the exact invoice amount. To the last decimal."],
+ ["safety","And before your wallet even opens, your phone inspects every instruction. Right merchant. Right amount. Nothing hidden. Change a single byte, and Nomi stops it."],
+ ["proof","Across one hundred simulated wallets, a standard single-token router completed sixty payments. Nomi completed seventy-seven. And it never broke a single spending rule."],
+ ["close","Your wallet. Your rules. One payment. Nomi. Built for Solana Seeker."]
+]

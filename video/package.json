@@ -1,0 +1,1 @@
+{ "name": "nomi-film", "private": true, "type": "module", "license": "Apache-2.0", "dependencies": { "gsap": "^3.13.0", "three": "^0.180.0", "puppeteer-core": "^24.0.0", "@fontsource-variable/inter": "^5.2.0", "@fontsource-variable/jetbrains-mono": "^5.2.0" } }

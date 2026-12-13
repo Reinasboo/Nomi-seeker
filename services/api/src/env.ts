@@ -38,6 +38,8 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     throw new Error('Invalid environment configuration:\n' + r.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'))
   }
   const env = r.data
+  if (env.SOLANA_CLUSTER === 'mainnet-beta' && env.MARKET_DATA_PROVIDER === 'coingecko' && !env.COINGECKO_API_KEY)
+    console.warn('[env] mainnet without COINGECKO_API_KEY: pool composition needs a paid plan, so every swap asset will be restricted (liquidity unknown)')
   if (env.NODE_ENV === 'production') {
     if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required in production')
     if (!env.SESSION_JWT_SECRET && !env.SUPABASE_JWT_SECRET) throw new Error('SESSION_JWT_SECRET or SUPABASE_JWT_SECRET is required in production')

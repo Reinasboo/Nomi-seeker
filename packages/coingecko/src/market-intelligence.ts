@@ -1,8 +1,15 @@
 import type { DataQuality, MarketObservation } from '@nomi/shared'
-import { NomiError } from '@nomi/shared'
+import { NATIVE_SOL_MINT, NomiError } from '@nomi/shared'
 import { TtlCache } from './cache'
 import type { CoinGeckoClient, OhlcvCandle, OnchainPool, OnchainTokenInfo } from './client'
-import { normalizeDecimal } from './decimal'
+import { compareDecimal, normalizeDecimal } from './decimal'
+
+/** Assets whose pool balances count as real money. Anyone can mint a token; nobody can mint these. */
+const TRUSTED_QUOTES = new Set([NATIVE_SOL_MINT, 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'])
+const POOLS_PER_TOKEN = 10
+/** Bounds provider usage for wallets stuffed with spam tokens. */
+const MAX_OBSERVED = 150
+const MAX_VERIFIED = 25
 
 export interface MarketDataProvider {
   readonly name: string
@@ -70,23 +77,78 @@ export class CoinGeckoMarketIntelligence implements MarketDataProvider {
     if (misses.length) {
       this.client.usage.cacheMisses += misses.length
       const fetchedAt = new Date(this.now()).toISOString()
+      const wanted = misses.slice(0, MAX_OBSERVED)
       let tokens: Awaited<ReturnType<CoinGeckoClient['getOnchainTokens']>> = []
       let providerError: string | null = null
       try {
-        tokens = await this.client.getOnchainTokens(misses)
+        tokens = await this.client.getOnchainTokens(wanted)
       } catch (e) {
         providerError = e instanceof NomiError ? `${e.code}: ${e.message}` : String(e)
       }
       const byMint = new Map(tokens.map((t) => [t.attributes.address, t]))
+      const depth = await this.verifiedDepth(wanted.filter((m) => byMint.has(m) && !TRUSTED_QUOTES.has(m)).slice(0, MAX_VERIFIED))
       for (const m of misses) {
         const t = byMint.get(m)
-        const obs = t ? toObservation(m, t, fetchedAt) : missing(m, fetchedAt, providerError ?? 'Token not indexed by GeckoTerminal')
-        // Only cache successful lookups; failures are retried next time.
-        if (t) this.obsCache.set(m, obs, this.ttl)
+        const obs = t ? toObservation(m, t, fetchedAt) : missing(m, fetchedAt, providerError ?? (wanted.includes(m) ? 'Token not indexed by GeckoTerminal' : 'Not evaluated: the wallet holds too many tokens'))
+        // SOL, USDC and USDT are the yardstick itself; their own pool lists are flooded with fake pairs.
+        if (t && !TRUSTED_QUOTES.has(m)) applyDepth(obs, depth.get(m) ?? null)
+        // Only cache complete lookups; failures are retried next time.
+        if (t && obs.liquidityUsd !== null) this.obsCache.set(m, obs, this.ttl)
         result.set(m, obs)
       }
     }
     return unique.map((m) => result.get(m)!)
+  }
+
+  /**
+   * Dollars of SOL / USDC / USDT actually sitting in each token's pools.
+   * total_reserve_in_usd values a pool at the token's own price, so a worthless token paired at an invented price can
+   * report billions (seen live: "MONERO / SOL", $1.7B, 8 traders). Only the trusted side cannot be faked.
+   * A token with no entry could not be verified.
+   */
+  private async verifiedDepth(mints: string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>()
+    const pairs = new Map<string, Array<{ mint: string; side: 'base' | 'quote' }>>()
+    const listed: string[] = []
+    for (let i = 0; i < mints.length; i += 4) {
+      await Promise.all(
+        mints.slice(i, i + 4).map(async (mint) => {
+          try {
+            const pools = await this.client.getTokenPools(mint)
+            listed.push(mint)
+            let n = 0
+            for (const p of pools) {
+              const base = p.relationships?.base_token?.data.id.replace(/^solana_/, '')
+              const quote = p.relationships?.quote_token?.data.id.replace(/^solana_/, '')
+              const other = base === mint ? quote : quote === mint ? base : undefined
+              if (!other || !TRUSTED_QUOTES.has(other) || n++ >= POOLS_PER_TOKEN) continue
+              const a = p.attributes.address
+              pairs.set(a, [...(pairs.get(a) ?? []), { mint, side: base === mint ? 'quote' : 'base' }])
+            }
+          } catch {
+            // Unverified: the eligibility engine treats unknown liquidity as restricted.
+          }
+        }),
+      )
+    }
+    const sums = new Map(listed.map((m) => [m, 0n]))
+    if (pairs.size) {
+      let pools: OnchainPool[]
+      try {
+        pools = await this.client.getPoolsComposition([...pairs.keys()])
+      } catch {
+        return out
+      }
+      for (const p of pools) {
+        for (const { mint, side } of pairs.get(p.attributes.address) ?? []) {
+          const v = normalizeDecimal(side === 'quote' ? p.attributes.quote_token_liquidity_usd : p.attributes.base_token_liquidity_usd, 2)
+          if (v === null) sums.delete(mint)
+          else if (sums.has(mint)) sums.set(mint, sums.get(mint)! + cents(v))
+        }
+      }
+    }
+    for (const [m, c] of sums) out.set(m, normalizeDecimal(`${c / 100n}.${String(c % 100n).padStart(2, '0')}`, 2)!)
+    return out
   }
 
   async context(mint: string): Promise<MarketContext> {
@@ -135,6 +197,23 @@ export class CoinGeckoMarketIntelligence implements MarketDataProvider {
       notes,
     }
   }
+}
+
+function cents(v: string): bigint {
+  const [w, f = ''] = v.split('.')
+  return BigInt(w! + f.padEnd(2, '0'))
+}
+
+/** Liquidity used for decisions = min(reported, verified trusted side); unknown when it could not be verified. */
+function applyDepth(o: MarketObservation, verified: string | null) {
+  if (verified === null) {
+    o.notes.push('Pool composition could not be verified; liquidity treated as unknown')
+    o.liquidityUsd = null
+  } else {
+    if (o.liquidityUsd === null || compareDecimal(verified, o.liquidityUsd) < 0) o.liquidityUsd = verified
+    o.notes.push('Liquidity counts only SOL, USDC and USDT held in the token\'s pools')
+  }
+  if (o.dataQuality === 'OK' && o.liquidityUsd === null) o.dataQuality = 'PARTIAL'
 }
 
 function toObservation(mint: string, t: { attributes: Record<string, any>; relationships?: any }, fetchedAt: string): MarketObservation {

@@ -15,3 +15,5 @@ keys/
 .DS_Store
 dist-android/
 .data/
+supabase/.temp/
+.vercel/

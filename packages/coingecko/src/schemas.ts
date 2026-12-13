@@ -36,6 +36,9 @@ export const OnchainPool = z.object({
     address: z.string(),
     name: z.string().nullable().optional(),
     reserve_in_usd: num,
+    /** Present only with include_composition=true. */
+    base_token_liquidity_usd: num,
+    quote_token_liquidity_usd: num,
     base_token_price_usd: num,
     quote_token_price_usd: num,
     pool_created_at: z.string().nullable().optional(),

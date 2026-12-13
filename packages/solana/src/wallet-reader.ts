@@ -46,7 +46,7 @@ export async function readWallet(rpc: SolanaRpc, owner: string, cluster: Cluster
         if (amount !== '0') ignored.push({ account: pubkey, mint, amount, reason: 'Not the canonical associated token account' })
         continue
       }
-      if (!/^\d+$/.test(amount) || !Number.isInteger(decimals)) continue
+      if (!/^\d+$/.test(amount) || amount === '0' || !Number.isInteger(decimals)) continue
       holdings.push({ mint, account: pubkey, tokenProgram: program, decimals, amount, isNative: false, frozen: info.state === 'frozen' })
     }
     return {

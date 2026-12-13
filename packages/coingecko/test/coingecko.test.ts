@@ -33,6 +33,19 @@ const MOCK_TOKEN = {
   },
 }
 
+const SOL = 'So11111111111111111111111111111111111111112'
+const FAKE = 'Fake111111111111111111111111111111111111111'
+const pool = (address: string, base: string, quote: string, sides: [string, string] | null) => ({
+  id: `solana_${address}`,
+  type: 'pool',
+  attributes: { address, name: 'X / Y', reserve_in_usd: '1700000000', ...(sides ? { base_token_liquidity_usd: sides[0], quote_token_liquidity_usd: sides[1] } : {}) },
+  relationships: { base_token: { data: { id: `solana_${base}` } }, quote_token: { data: { id: `solana_${quote}` } } },
+})
+const P1 = 'C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg'
+const P2 = 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE'
+/** MOCK GeckoTerminal: token data, pool list, and per-side pool composition. */
+const market = (token: unknown, list: unknown[], composition: unknown[]) => (url: string) => ({ status: 200, body: url.includes('/pools/multi/') ? { data: composition } : url.includes('/pools?') ? { data: list } : token })
+
 function mockFetch(handler: (url: string, init?: RequestInit) => { status: number; body: unknown; headers?: Record<string, string> }) {
   return vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const r = handler(String(url), init)
@@ -103,7 +116,7 @@ describe('client', () => {
 describe('market intelligence', () => {
   it('normalizes observations and caches them within TTL only', async () => {
     let t = 1_000_000
-    const f = mockFetch(() => ({ status: 200, body: MOCK_TOKEN }))
+    const f = mockFetch(market(MOCK_TOKEN, [pool(P1, JUP, SOL, null)], [pool(P1, JUP, SOL, ['5000000', '4000000'])]))
     const c = new CoinGeckoClient({ plan: 'public', fetchImpl: f })
     const mi = new CoinGeckoMarketIntelligence(c, { observationTtlMs: 60_000, now: () => t })
     const [o] = await mi.observe([JUP])
@@ -120,7 +133,24 @@ describe('market intelligence', () => {
     expect((await mi.observe([JUP]))[0]!.cached).toBe(true)
     t += 31_000
     expect((await mi.observe([JUP]))[0]!.cached).toBe(false)
-    expect(f).toHaveBeenCalledTimes(2)
+    expect(f).toHaveBeenCalledTimes(6) // token + pool list + composition, twice (the cached read made none)
+  })
+  it('a fake pool reporting billions counts only the real SOL in it', async () => {
+    const token = { data: { ...MOCK_TOKEN.data, attributes: { ...MOCK_TOKEN.data.attributes, total_reserve_in_usd: '1700000000' } } }
+    const f = mockFetch(market(token, [pool(P1, JUP, SOL, null)], [pool(P1, JUP, SOL, ['1699999000', '1000.55'])]))
+    const [o] = await new CoinGeckoMarketIntelligence(new CoinGeckoClient({ plan: 'public', fetchImpl: f })).observe([JUP])
+    expect(o!.liquidityUsd).toBe('1000.55')
+  })
+  it('pools paired with an untrusted token add no liquidity', async () => {
+    const f = mockFetch(market(MOCK_TOKEN, [pool(P1, JUP, FAKE, null), pool(P2, SOL, JUP, null)], [pool(P2, SOL, JUP, ['250', '900000'])]))
+    const [o] = await new CoinGeckoMarketIntelligence(new CoinGeckoClient({ plan: 'public', fetchImpl: f })).observe([JUP])
+    expect(o!.liquidityUsd).toBe('250')
+  })
+  it('liquidity is unknown (not trusted, not cached) when pool composition is unavailable', async () => {
+    const f = mockFetch(market(MOCK_TOKEN, [pool(P1, JUP, SOL, null)], [pool(P1, JUP, SOL, null)]))
+    const mi = new CoinGeckoMarketIntelligence(new CoinGeckoClient({ plan: 'public', fetchImpl: f }))
+    expect((await mi.observe([JUP]))[0]).toMatchObject({ liquidityUsd: null, dataQuality: 'PARTIAL' })
+    expect((await mi.observe([JUP]))[0]!.cached).toBe(false)
   })
   it('reports MISSING (never fabricates) when the provider fails', async () => {
     const f = mockFetch(() => ({ status: 503, body: {} }))

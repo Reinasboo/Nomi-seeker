@@ -79,6 +79,17 @@ export class CoinGeckoClient {
     return r.data
   }
 
+  /** Pools by address with per-side composition (how many dollars of each token the pool really holds). */
+  async getPoolsComposition(pools: string[]): Promise<OnchainPool[]> {
+    pools.forEach(assertMint)
+    const out: OnchainPool[] = []
+    for (let i = 0; i < pools.length; i += 30) {
+      const r = await this.get('onchain', `/networks/${NETWORK}/pools/multi/${pools.slice(i, i + 30).join(',')}?include_composition=true`, OnchainPoolsResponse, 'onchain/pools-multi')
+      out.push(...r.data)
+    }
+    return out
+  }
+
   /** Token info: holder distribution, mint/freeze authority, GT score (risk *signals*, not guarantees). */
   async getTokenInfo(mint: string): Promise<OnchainTokenInfo> {
     assertMint(mint)

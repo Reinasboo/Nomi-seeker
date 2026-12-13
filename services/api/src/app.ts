@@ -9,11 +9,12 @@ import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod'
 import { buildSignInMessage, createNonce, issueSession, readSession, upsertWalletUser, verifySignedMessage, type Session } from './auth'
 import type { AppContext } from './context'
-import { RateLimiter } from './rate-limit'
+import { RateLimiter, takeShared } from './rate-limit'
+import { runBackgroundWork } from './worker'
 import { isUniqueViolation } from './services/payments'
 import { cancelInvoice, createInvoice, getInvoice, getInvoiceByReference, listInvoices, verifyInvoiceRecord } from './services/invoices'
 import { createMerchant, getAcceptancePolicy, getMerchantByUser, merchantDashboard, setAcceptancePolicy, updateMerchantSettings } from './services/merchants'
-import { createIntent, generatePlan, getPaymentView, getReceipt, listCustomerPayments, publicIntent, submitPayment, validateTransaction } from './services/payments'
+import { createIntent, generatePlan, getPaymentView, getReceipt, listCustomerPayments, loadIntent, publicIntent, reconcileOne, submitPayment, validateTransaction } from './services/payments'
 import { createProfile, deleteProfile, getActiveProfile, listProfiles, updateProfile } from './services/profiles'
 
 type Env = { Variables: { session: Session } }
@@ -31,8 +32,6 @@ export function createApp(ctx: AppContext) {
   const limitsOn = ctx.env.RATE_LIMIT_ENABLED === 'true'
   const ipLimiter = new RateLimiter(120, 2, ctx.now)
   const userLimiter = new RateLimiter(60, 1, ctx.now)
-  const nonceLimiter = new RateLimiter(10, 0.2, ctx.now)
-  const planLimiter = new RateLimiter(12, 0.2, ctx.now)
   const clientIp = (c: Context<Env>): string => {
     if (ctx.env.TRUST_PROXY === 'true') {
       const xff = c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
@@ -118,10 +117,17 @@ export function createApp(ctx: AppContext) {
     return c.json({ counters: ctx.metrics.counters, timings: ctx.metrics.timings, coingecko: ctx.coingecko?.usage ?? null })
   })
 
+  /** Scheduled background work for hosts without a long-running process. */
+  app.post('/internal/tick', async (c) => {
+    const expected = ctx.env.CRON_SECRET
+    if (!expected || !timingSafeEqualStr(c.req.header('authorization') ?? '', `Bearer ${expected}`)) throw new NomiError('NOT_FOUND', 'Not found')
+    return c.json(await runBackgroundWork(ctx))
+  })
+
   // ───────────── auth ─────────────
   const Address = z.string().refine(looksLikeSolanaAddress, 'invalid address')
   app.post('/auth/nonce', async (c) => {
-    if (limitsOn) nonceLimiter.take(clientIp(c))
+    if (limitsOn) await takeShared(ctx.db, `nonce:${clientIp(c)}`, 10, 60)
     const b = z.object({ address: Address, purpose: z.enum(['login', 'merchant_wallet']).default('login') }).parse(await c.req.json())
     const { nonce, issuedAt } = await createNonce(ctx.db, b.address, b.purpose, ctx.now())
     return c.json({ nonce, message: buildSignInMessage({ domain: ctx.domain, address: b.address, nonce, purpose: b.purpose, issuedAt, cluster: ctx.env.SOLANA_CLUSTER }) })
@@ -338,13 +344,13 @@ export function createApp(ctx: AppContext) {
     }),
   )
   app.post('/payments/plan', auth, async (c) => {
-    if (limitsOn) planLimiter.take(c.get('session').userId)
+    if (limitsOn) await takeShared(ctx.db, `plan:${c.get('session').userId}`, 20, 60)
     const b = z.object({ intentId: z.string().uuid(), mode: z.enum(['AUTO', 'SINGLE_ASSET', 'CUSTOM']).default('AUTO'), selectedMints: z.array(Address).max(10).optional() }).parse(await c.req.json())
     const r = await generatePlan(ctx, c.get('session'), b.intentId, b)
     return c.json(json({ intent: publicIntent(r.intent), plan: r.plan, failure: r.failure, alternatives: r.alternatives, market: r.market }))
   })
   app.post('/payments/validate', auth, async (c) => {
-    if (limitsOn) planLimiter.take(c.get('session').userId)
+    if (limitsOn) await takeShared(ctx.db, `plan:${c.get('session').userId}`, 20, 60)
     const b = z.object({ intentId: z.string().uuid() }).parse(await c.req.json())
     const r = await validateTransaction(ctx, c.get('session'), b.intentId)
     return c.json(json({ intent: publicIntent(r.intent), plan: r.plan, transaction: r.transaction }))
@@ -364,6 +370,9 @@ export function createApp(ctx: AppContext) {
   })
   app.get('/payments/:id', auth, async (c) => c.json(json(await getPaymentView(ctx, param(c, 'id'), c.get('session').userId))))
   app.get('/payments/:id/status', auth, async (c) => {
+    // A waiting customer should not depend on the scheduler: check the chain now if the payment is in flight.
+    const row = await loadIntent(ctx.db, param(c, 'id'), c.get('session').userId)
+    await reconcileOne(ctx, row).catch((e) => ctx.metrics.inc(`reconcile.inline_error.${(e as NomiError).code ?? 'UNKNOWN'}`))
     const v = await getPaymentView(ctx, param(c, 'id'), c.get('session').userId)
     return c.json(json({ intent: v.intent, transaction: v.transaction }))
   })

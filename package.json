@@ -17,7 +17,8 @@
     "api:start": "npm run start -w @nomi/api",
     "optimizer:compare": "tsx scripts/optimizer-comparison.ts",
     "mobile:typecheck": "npm run typecheck -w @nomi/mobile",
-    "brand": "node scripts/brand/build-brand.mjs"
+    "brand": "node scripts/brand/build-brand.mjs",
+    "deploy:api": "node scripts/build-vercel.mjs && vercel deploy --prebuilt --prod"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
@@ -25,7 +26,8 @@
     "fast-check": "^4.11.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "esbuild": "^0.28.2"
   },
   "engines": {
     "node": ">=22"

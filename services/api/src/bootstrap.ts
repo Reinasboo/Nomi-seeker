@@ -10,8 +10,8 @@ import { loadEnv, type AppEnv } from './env'
 
 export async function bootstrap(envSource: Record<string, string | undefined> = process.env): Promise<AppContext> {
   const env = loadEnv(envSource)
-  const db: Db = env.DATABASE_URL ? await createPgDb(env.DATABASE_URL) : await createPgliteDb(env.PGLITE_DATA_DIR ?? './.data/pglite')
-  const applied = await migrate(db)
+  const db: Db = env.DATABASE_URL ? await createPgDb(env.DATABASE_URL, env.DATABASE_CA_CERT) : await createPgliteDb(env.PGLITE_DATA_DIR ?? './.data/pglite')
+  const applied = env.MIGRATE_ON_BOOT === 'true' ? await migrate(db) : []
   if (applied.length) console.log(`[db] applied migrations: ${applied.join(', ')}`)
 
   let coingecko: CoinGeckoClient | null = null

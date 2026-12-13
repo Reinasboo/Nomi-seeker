@@ -7,18 +7,32 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_NOMI_CLUSTER": "devnet" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_NOMI_CLUSTER": "devnet"
+      }
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_NOMI_CLUSTER": "devnet" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_NOMI_CLUSTER": "mainnet-beta",
+        "EXPO_PUBLIC_NOMI_API_URL": "https://nomi-seeker.vercel.app"
+      }
     },
     "production": {
       "distribution": "store",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_NOMI_CLUSTER": "mainnet-beta" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_NOMI_CLUSTER": "mainnet-beta",
+        "EXPO_PUBLIC_NOMI_API_URL": "https://nomi-seeker.vercel.app"
+      }
     }
   }
 }

@@ -87,13 +87,14 @@ All requests are server-side (`packages/coingecko`); the API key never ships in 
 
 | Data | Endpoint (GeckoTerminal paths are mirrored under `/onchain` on keyed CoinGecko plans) | Used for |
 |---|---|---|
-| On-chain token (batch) | `/networks/solana/tokens/multi/{mints}` | price, total pool liquidity, 24h volume, CoinGecko id |
+| On-chain token (batch) | `/networks/solana/tokens/multi/{mints}` | price, reported liquidity, 24h volume, CoinGecko id |
 | Token pools | `/networks/solana/tokens/{mint}/pools` | pool list, liquidity, transactions |
+| Pool composition (paid plans) | `/networks/solana/pools/multi/{pools}?include_composition=true` | verified depth: only the SOL/USDC/USDT side of each pool counts as liquidity |
 | Token info | `/networks/solana/tokens/{mint}/info` | holder distribution, mint/freeze authority (signals only) |
 | Pool OHLCV | `/networks/solana/pools/{pool}/ohlcv/day` | realized volatility context |
 | Coin price | `/simple/price` | USDC/EUR, USDC/GBP invoice rates; USDC/USD reference |
 
-Where it changes decisions: liquidity below the user's or merchant's threshold → `EXCLUDED/LIQUIDITY_INSUFFICIENT`; stale data → `DATA_UNAVAILABLE/MARKET_DATA_STALE`; missing data → `DATA_UNAVAILABLE`; executable Jupiter value deviating from the reference by more than the configured bps → `EXCLUDED/PRICE_DISCREPANCY`; no verified identity → `EXCLUDED/IDENTITY_UNVERIFIED`. Each decision is persisted in `market_data_snapshots` with price, liquidity, timestamp, reason codes and policy version. Attribution is shown wherever the data appears. Details: [docs/API_INTEGRATIONS.md](docs/API_INTEGRATIONS.md).
+Where it changes decisions: verified liquidity below the user's or merchant's threshold → `EXCLUDED/LIQUIDITY_INSUFFICIENT`; stale data → `DATA_UNAVAILABLE/MARKET_DATA_STALE`; missing data → `DATA_UNAVAILABLE`; executable Jupiter value deviating from the reference by more than the configured bps → `EXCLUDED/PRICE_DISCREPANCY`; no verified identity → `EXCLUDED/IDENTITY_UNVERIFIED`. Each decision is persisted in `market_data_snapshots` with price, liquidity, timestamp, reason codes and policy version. Attribution is shown wherever the data appears. Details: [docs/API_INTEGRATIONS.md](docs/API_INTEGRATIONS.md).
 
 ## Jupiter integration
 
@@ -115,7 +116,11 @@ npx tsx scripts/api-smoke.ts    # live smoke test against the running API
 
 ### Database (Supabase)
 
-1. Create a Supabase project. 2. Apply `supabase/migrations/*.sql` (Supabase SQL editor or `supabase db push`). 3. Set `DATABASE_URL` (service-role connection string) and `SUPABASE_JWT_SECRET` for the API. Locally, leave `DATABASE_URL` empty to use embedded PGlite (same migrations, plus `supabase/local-bootstrap.sql` emulating `auth.uid()`).
+1. Create a Supabase project. 2. Apply `supabase/migrations/*.sql` (Supabase SQL editor or `supabase db push`). 3. Set `DATABASE_URL` (pooler connection string), `DATABASE_CA_CERT`, `MIGRATE_ON_BOOT=false` and `SESSION_JWT_SECRET` for the API. Locally, leave `DATABASE_URL` empty to use embedded PGlite (same migrations, plus `supabase/local-bootstrap.sql` emulating `auth.uid()`).
+
+### Hosted API (Vercel)
+
+Live at <https://nomi-seeker.vercel.app> (`/health`). `npm run deploy:api` bundles `services/api` and deploys it. Supabase `pg_cron` calls `POST /internal/tick` every minute to reconcile in-flight payments.
 
 ### Mobile app
 

@@ -37,8 +37,13 @@ Severity reflects demonstrated impact, using the anchors in the audit methodolog
 ## Reviewed, no issue found
 Wallet-login message binding (domain, cluster, nonce, purpose) and single-use nonces · session JWT claim checks (Supabase-issued tokens lack the `wallet` claim and are rejected) · merchant/customer object scoping on every route · RLS policies (recursion fixed earlier; SECURITY DEFINER helpers return booleans only, schema usage revoked from `public`) · signed-bytes equality and Ed25519 verification at submit · record-before-broadcast and chain-only resolution of in-flight payments · amount arithmetic (bigint end to end) · QR parsing (reference only) · `/pay/:ref` HTML (reference regex-validated) · SQL (parameterized; dynamic column names are internal constants) · secrets (server-only; Android bundle scan 0 hits).
 
+## Follow-up fixes (2026-12-13)
+- **Manipulable liquidity.** Reported pool reserves included the token's own unpriced side, so fake pools could pass the threshold. Only verified SOL/USDC/USDT depth now counts; unknown depth restricts the asset.
+- **Public URL accepted as a session secret.** `SUPABASE_JWT_SECRET` set to the project's JWKS URL passed validation and would have made sessions forgeable. It was found in a local `.env` and never deployed. URLs are now rejected.
+- **Database access.** TLS is verified against the Supabase root certificate, and the hosted API uses a role with no DDL or admin rights.
+
 ## Residual risks (accepted / documented)
-- **Rate limiting is per process.** Multiple API instances need a shared store (Redis/Postgres) for consistent limits.
+- **Shared rate limits cover the expensive routes only** (login nonce per IP; plan and validate per user, in Postgres). Other limits are per instance.
 - **The phone trusts the server's invoice-signature verdict.** It re-validates the transaction against the invoice it was shown, but does not itself verify the hybrid signature against pinned public keys. A fully compromised server could serve a forged invoice and a matching transaction. Recommended next step: ship the published signing public key in the app and verify on device.
 - **Webhook DNS TOCTOU.** The address is checked immediately before delivery, but `fetch` resolves again; pinning the connection to the checked IP would close the window.
 - **`shared_accounts_route_v2`** layout is not verified live; it is accepted with weaker (mint presence) checks. Restrict to `route_v2` if strictness is preferred over availability.

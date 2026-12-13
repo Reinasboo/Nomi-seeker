@@ -8,7 +8,9 @@ import type { Cluster } from '@nomi/shared'
 const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; cluster?: Cluster }
 
 export const API_URL: string = process.env.EXPO_PUBLIC_NOMI_API_URL ?? extra.apiUrl ?? 'http://10.0.2.2:8787'
-export const EXPECTED_CLUSTER: Cluster = (process.env.EXPO_PUBLIC_NOMI_CLUSTER as Cluster | undefined) ?? extra.cluster ?? 'devnet'
+const cluster: string = process.env.EXPO_PUBLIC_NOMI_CLUSTER ?? extra.cluster ?? 'devnet'
+/** `mainnet` is accepted as an alias of `mainnet-beta`. */
+export const EXPECTED_CLUSTER: Cluster = cluster === 'mainnet' || cluster === 'mainnet-beta' ? 'mainnet-beta' : 'devnet'
 
 /**
  * Identity shown by the wallet. It must be a domain the project controls: the deployed API origin, or the public

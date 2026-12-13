@@ -11,8 +11,8 @@ export interface Db {
   readonly kind: 'pg' | 'pglite'
 }
 
-const MIGRATIONS_DIR = fileURLToPath(new URL('../../../supabase/migrations/', import.meta.url))
-const BOOTSTRAP = fileURLToPath(new URL('../../../supabase/local-bootstrap.sql', import.meta.url))
+const migrationsDir = () => fileURLToPath(new URL('../../../supabase/migrations/', import.meta.url))
+const bootstrapFile = () => fileURLToPath(new URL('../../../supabase/local-bootstrap.sql', import.meta.url))
 
 export async function createPgliteDb(dataDir?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite')
@@ -34,12 +34,13 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
   return wrap(pg as any, false)
 }
 
-export async function createPgDb(connectionString: string): Promise<Db> {
+/** TLS is always verified. `ca` is the Supabase root certificate (its database certificates are privately issued). */
+export async function createPgDb(connectionString: string, ca?: string): Promise<Db> {
   const { default: pg } = await import('pg')
   // NUMERIC → string (never JS number) to keep base-unit amounts exact.
   pg.types.setTypeParser(1700, (v: string) => v)
   pg.types.setTypeParser(20, (v: string) => v)
-  const pool = new pg.Pool({ connectionString, max: 10, ssl: connectionString.includes('localhost') ? undefined : { rejectUnauthorized: false } })
+  const pool = new pg.Pool({ connectionString, max: Number(process.env.DATABASE_POOL_MAX ?? 10), idleTimeoutMillis: 10_000, ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(connectionString) ? undefined : { ca: ca ?? undefined, rejectUnauthorized: true } })
   const make = (client: { query: (s: string, p?: unknown[]) => Promise<{ rows: unknown[] }> } | null): Db => ({
     kind: 'pg',
     async query<T>(sql: string, params: unknown[] = []) {
@@ -76,17 +77,17 @@ function toParam(v: unknown): unknown {
 
 /** Apply pending migrations (tracked in schema_migrations). PGlite additionally gets the local auth bootstrap. */
 export async function migrate(db: Db): Promise<string[]> {
-  if (db.kind === 'pglite') await execScript(db, readFileSync(BOOTSTRAP, 'utf8'))
+  if (db.kind === 'pglite') await execScript(db, readFileSync(bootstrapFile(), 'utf8'))
   await db.query('create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())')
   // RLS with no policies: invisible and immutable to Supabase anon/authenticated roles.
   await db.query('alter table schema_migrations enable row level security')
   const done = new Set((await db.query<{ name: string }>('select name from schema_migrations')).map((r) => r.name))
-  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort()
+  const files = readdirSync(migrationsDir()).filter((f) => f.endsWith('.sql')).sort()
   const applied: string[] = []
   for (const f of files) {
     if (done.has(f)) continue
     await db.tx(async (t) => {
-      await execScript(t, readFileSync(join(MIGRATIONS_DIR, f), 'utf8'))
+      await execScript(t, readFileSync(join(migrationsDir(), f), 'utf8'))
       await t.query('insert into schema_migrations (name) values ($1)', [f])
     })
     applied.push(f)

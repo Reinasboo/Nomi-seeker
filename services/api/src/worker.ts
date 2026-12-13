@@ -8,18 +8,25 @@ import { reconcileAll } from './services/payments'
  * Background loop: reconciles in-flight payments from chain state, expires invoices and delivers merchant
  * webhooks (only for verified settlements, HMAC-signed). Controlled polling; never resubmits transactions.
  */
+/** One pass of background work. Safe to run concurrently: state changes are guarded by row versions. */
+export async function runBackgroundWork(ctx: AppContext) {
+  const r = await reconcileAll(ctx)
+  const expired = await expireInvoices(ctx.db)
+  await ctx.db.query("delete from auth_nonces where expires_at < now() - interval '1 hour'")
+  await ctx.db.query("delete from idempotency_keys where created_at < now() - interval '24 hours'")
+  await ctx.db.query("delete from rate_limits where window_start < now() - interval '1 hour'")
+  await deliverWebhooks(ctx)
+  return { ...r, expired }
+}
+
 export function startWorker(ctx: AppContext): () => void {
   let running = false
   const tick = async () => {
     if (running) return
     running = true
     try {
-      const r = await reconcileAll(ctx)
+      const r = await runBackgroundWork(ctx)
       if (r.changed) console.log(`[worker] reconciled ${r.changed}/${r.checked} payments`)
-      await expireInvoices(ctx.db)
-      await ctx.db.query("delete from auth_nonces where expires_at < now() - interval '1 hour'")
-      await ctx.db.query("delete from idempotency_keys where created_at < now() - interval '24 hours'")
-      await deliverWebhooks(ctx)
     } catch (e) {
       console.error('[worker]', (e as Error).message)
     } finally {

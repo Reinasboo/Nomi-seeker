@@ -17,3 +17,7 @@ dist-android/
 .data/
 supabase/.temp/
 .vercel/
+/video/out/
+
+.vercel
+.env*

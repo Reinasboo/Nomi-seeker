@@ -1,6 +1,6 @@
 # Test results
 
-Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exactly as run; nothing below is assumed.
+Recorded 2026-12-12 and 2026-12-13 on Windows 11, Node 24.19.0. Commands and outcomes are exactly as run; nothing below is assumed.
 
 ## Summary
 
@@ -9,17 +9,18 @@ Recorded 2026-12-12 on Windows 11, Node 24.19.0. Commands and outcomes are exact
 | Typecheck (packages + API + scripts) | `npm run typecheck` | pass |
 | Typecheck (mobile) | `cd apps/mobile && npx tsc --noEmit` | pass |
 | Lint (mobile, expo/React Compiler rules) | `cd apps/mobile && npx expo lint` | pass (exit 0) after fixing 8 React Compiler findings |
-| Unit + API integration | `npm test` | **129 passed / 129**, 9 files (re-run after the security audit) |
-| Live CoinGecko/GeckoTerminal | `npm run test:integration` | **3 passed / 3** |
+| Unit + API integration | `npm test` | **138 passed / 138**, 10 files |
+| Live CoinGecko/GeckoTerminal | `npm run test:integration` | **3 passed / 3** (Pro key) |
 | Technical proof (mainnet simulation) | `npx tsx scripts/technical-proof.ts` | single-asset PROVEN (simulation), 2-input basket PROVEN (simulation) |
 | Optimizer comparison | `npx tsx scripts/optimizer-comparison.ts 100 42` | see OPTIMIZER_COMPARISON.md |
 | Live API smoke test (devnet, real server) | `npx tsx scripts/api-smoke.ts` | 11/11 steps PASS |
+| Live API smoke test (mainnet, https://nomi-seeker.vercel.app) | `npx tsx scripts/api-smoke.ts https://nomi-seeker.vercel.app` | 11/11 steps PASS (no payment signed) |
 | Android JS bundle | `npx expo export --platform android` | built: 2,359 modules → 6.9 MB Hermes bytecode |
 | Native project generation | `npx expo prebuild -p android` | generated; CAMERA permission + `nomi://` scheme present |
 | Secret scan of Android bundle | grep for key/env names in `.hbc` | 0 hits for all 7 patterns |
 | Gradle APK build | — | **not run** (no JDK/Android SDK; insufficient disk) |
 
-## Per file (initial 116; the audit added 13 — see SECURITY_AUDIT.md)
+## Per file (initial 116; later work added 22)
 
 | File | Tests | Covers |
 |---|---|---|

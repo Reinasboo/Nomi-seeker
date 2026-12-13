@@ -7,7 +7,7 @@
 - [x] JS bundle builds for Android (Hermes)
 - [x] No secrets in the bundle (scan: 0 hits)
 - [x] `eas.json` profiles: development / preview (APK) / production (APK, mainnet)
-- [ ] Release signing keystore — must be created by the team (`eas credentials` or `keytool`); never committed
+- [x] Signing keystore: created and held by EAS (back it up with `eas credentials`); never committed
 - [ ] `eas build -p android --profile production` (or local `./gradlew assembleRelease`) — BLOCKED here: no toolchain / disk
 - [ ] Install APK, test startup, wallet, payment (DEVICE_VALIDATION.md)
 - [x] Replace template icons/splash with Nomi brand assets (`npm run brand`)
@@ -21,17 +21,18 @@ cd android && ./gradlew assembleRelease   # → app/build/outputs/apk/release/ap
 ```
 
 ## Backend deployment
-- [ ] Supabase project; apply `supabase/migrations`
-- [ ] Host `services/api` (Node 22+, `npm run api:start`) behind HTTPS; set `DATABASE_URL`, `SUPABASE_JWT_SECRET`, `PUBLIC_APP_URL`, `SOLANA_CLUSTER`, `SOLANA_RPC_URL`, `COINGECKO_*`, `JUPITER_API_KEY`, `INVOICE_SIGNING_KEY`
-- [ ] Generate signing key with `scripts/generate-signing-key.ts`, store in secret manager, publish `GET /keys/invoice-signing`
-- [ ] Run `scripts/api-smoke.ts <url>` against the deployment
+- [x] Supabase project; apply `supabase/migrations`
+- [x] Host `services/api` on Vercel (`npm run deploy:api`); variables in `.env.example`
+- [ ] Set `SOLANA_RPC_URL` to a dedicated mainnet RPC
+- [x] Generate signing key with `scripts/generate-signing-key.ts`, store in secret manager, publish `GET /keys/invoice-signing`
+- [x] Run `scripts/api-smoke.ts <url>` against the deployment
 
 ## Solana dApp Store
 - [ ] Signed release APK
 - [x] App icon (512×512), feature graphic 1024×500, 6 store images (design mockups) — `docs/media`
 - [ ] Real device screenshots (`scripts/capture-screenshots.sh`) if the store or judges require captures
 - [ ] Description, release notes, version info
-- [x] Draft privacy policy (`docs/PRIVACY_POLICY.md`) — must be reviewed and hosted
+- [x] Draft privacy policy (`docs/PRIVACY_POLICY.md`) — hosted at https://nomi-seeker.vercel.app/privacy; needs the team's review
 - [ ] Permission disclosure (camera: QR only) and network disclosure (devnet build vs mainnet build)
 - [ ] Support contact
 - [ ] Publisher wallet + dApp Store CLI submission

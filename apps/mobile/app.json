@@ -59,12 +59,16 @@
       "expo-secure-store"
     ],
     "scheme": "nomi",
-    "slug": "nomi",
+    "slug": "nomi-seeker",
     "userInterfaceStyle": "light",
     "version": "0.1.0",
     "extra": {
-      "apiUrl": "http://10.0.2.2:8787",
-      "cluster": "devnet"
-    }
+      "apiUrl": "https://nomi-seeker.vercel.app",
+      "cluster": "mainnet-beta",
+      "eas": {
+        "projectId": "771db252-aaf2-409e-9298-9114d78f6e21"
+      }
+    },
+    "owner": "reinasboos-team"
   }
 }

@@ -44,7 +44,7 @@ Last updated 2026-12-12. Evidence references are files in this repo.
 | Actual influence on payment plans | TESTED | liquidity/discrepancy/stale change plan outcome; persisted in `market_data_snapshots` |
 | Attribution | IMPLEMENTED | `MarketAttribution` on wallet/home/plan screens, `/config` |
 | No exposed credentials | VERIFIED | bundle scan; `.gitignore`; env separation |
-| Keyed plans (demo/pro/analyst) | TESTED (mocked) | live keyed run BLOCKED_EXTERNAL (team key) |
+| Keyed plans (demo/pro/analyst) | VERIFIED (Pro), TESTED (demo/analyst, mocked) | live integration suite on the Pro key |
 
 ## D. Spend engine
 | Requirement | Status |
@@ -124,4 +124,4 @@ Last updated 2026-12-12. Evidence references are files in this repo.
 2. Emulator + Mock MWA Wallet: run DEVICE_VALIDATION scenarios 1–18; capture screenshots.
 3. Fund a devnet wallet with devnet USDC; execute a real direct payment end-to-end; record the signature in TECHNICAL_PROOF.md.
 4. With informed authorization, execute a small mainnet 2-asset basket from a Seeker; record evidence.
-5. Provision Supabase, deploy the API over HTTPS, claim CoinGecko Analyst key, rerun live tests on the keyed plan.
+5. Set a dedicated `SOLANA_RPC_URL` (Supabase, the HTTPS API and the CoinGecko Pro key are live).

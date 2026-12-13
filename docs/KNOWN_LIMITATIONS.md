@@ -4,8 +4,8 @@
 - **No APK built.** No JDK/Android SDK installed, and drive C: has 12 GB free (96% used) — too little for the toolchain plus a React Native release build. The JS bundle and native project generate successfully; build the APK with EAS (`eas build -p android --profile preview`) or on a machine with JDK 17 + Android SDK 37 + NDK 27.1.
 - **No device testing.** No emulator or Seeker available. All MWA/camera/deep-link flows are implemented and typechecked but unverified on hardware (DEVICE_VALIDATION.md).
 - **No real signed payment executed.** The 2-input atomic basket is proven only by mainnet *simulation* of a real composed transaction. Signing with a wallet and landing on-chain need a funded wallet controlled by the operator.
-- **Supabase project not provisioned.** Migrations are verified on PGlite (real Postgres); applying them to a hosted Supabase project needs the team's account.
-- **CoinGecko keyed plans not exercised.** Live tests ran on the keyless public plan. Demo/Pro/Analyst headers and hosts are implemented and unit-tested; the hackathon Analyst access must be claimed by the team.
+- **No dedicated Solana RPC.** The hosted API uses the public mainnet endpoint, which is heavily rate limited, until `SOLANA_RPC_URL` is set.
+- **Demo-plan CoinGecko key not exercised live** (Pro is, see TEST_RESULTS.md). Without a paid plan, pool composition is unavailable, so tokens other than SOL/USDC/USDT have unknown liquidity and are restricted.
 - **Screenshots and demo video** must be captured from a running build; none are fabricated.
 
 ## Product / technical limitations
@@ -19,7 +19,7 @@
 - **Wallet compatibility:** some MWA wallets may modify transactions (e.g. add priority fees); Nomi refuses modified messages by design, which would surface as a refusal.
 - **Token-2022 tokens with transfer fees/hooks** are read but not specially modeled; Jupiter routing and simulation are the backstop.
 - **Webhooks** retry up to 8 times without exponential scheduling.
-- **Rate limits are per API process**; horizontal scaling needs a shared limiter store.
+- **Only login nonces and payment planning/validation use the shared (Postgres) rate limiter**; other limits are per API instance.
 - **The phone does not itself verify invoice signatures** against pinned keys (it trusts the server verdict); see SECURITY_AUDIT.md residual risks.
 - **Seeker Connect SDK** evaluated conceptually only; standard MWA is used. Genesis Token is informational only.
 - **Rate limits:** keyless Jupiter (0.5 rps) makes basket planning take several seconds; a key is recommended to meet the 3 s target.

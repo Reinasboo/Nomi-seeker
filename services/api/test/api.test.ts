@@ -384,6 +384,30 @@ describe('audit regressions', () => {
     expect(statuses.at(-1)).toBe(429)
   })
 
+  it('background tick needs the cron secret and settles an in-flight payment', async () => {
+    const t = await makeTestApp()
+    expect((await t.call('POST', '/internal/tick', {})).status).toBe(404)
+    t.ctx.env.CRON_SECRET = 'c'.repeat(40)
+    expect((await t.call('POST', '/internal/tick', {}, 'wrong')).status).toBe(404)
+    const { cTok, invoice } = await setup(t)
+    const { intentId, tx } = await toApproval(t, cTok, invoice.reference)
+    t.chain.defaultStatus = { state: 'NOT_FOUND', blockhashExpired: false }
+    await t.call('POST', '/payments/submit', { intentId, signedTransaction: signWire(tx.wireBase64, customerW) }, cTok)
+    t.chain.defaultStatus = { state: 'CONFIRMED', err: null, slot: '5' }
+    const tick = await t.call('POST', '/internal/tick', {}, 'c'.repeat(40))
+    expect(tick.body).toMatchObject({ checked: 1, changed: 1 })
+  })
+
+  it('polling payment status settles it without waiting for the scheduler', async () => {
+    const t = await makeTestApp()
+    const { cTok, invoice } = await setup(t)
+    const { intentId, tx } = await toApproval(t, cTok, invoice.reference)
+    t.chain.defaultStatus = { state: 'NOT_FOUND', blockhashExpired: false }
+    await t.call('POST', '/payments/submit', { intentId, signedTransaction: signWire(tx.wireBase64, customerW) }, cTok)
+    t.chain.defaultStatus = { state: 'CONFIRMED', err: null, slot: '5' }
+    expect((await t.call('GET', `/payments/${intentId}/status`, undefined, cTok)).body.intent.state).toBe('SETTLED')
+  })
+
   it('rejects oversized request bodies', async () => {
     const t = await makeTestApp()
     const res = await t.app.request('/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: 'x'.repeat(100_000) }) })

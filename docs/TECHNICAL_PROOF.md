@@ -2,7 +2,6 @@
 Mode: read-only mainnet simulation (no signing, no submission, no funds moved).
 
 ## Case 1: single-asset SOL → USDC payment ($0.50)
-Wallet GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb @ slot 480661728: So11=13.194875728, JUPy=2.908396, EPjF=203.226349 (+3202 token accounts, 1 ignored)
 CoinGecko/GeckoTerminal: SOL $57.9679910445 liq $15664640899.68 (OK); JUP $0.1938670152 liq $3102494.57 (OK); USDC $0.9982556857 liq $297125051.22 (OK)
 Plan generation: 2255 ms (Jupiter requests so far: 2)
   contribution: 0.008683192 SOL → min 0.500982 USDC (swap, impact 0 bps)
@@ -14,7 +13,6 @@ Built + validated + simulated in 2936 ms
   simulated merchant USDC delta: 0.5 (expected 0.5)
 
 ## Case 2: two-input basket SOL + JUP → USDC ($1.00)
-Wallet GDQNsucLLCg37SyTnbVGxDzG1yDkaKP7bExcfHtZf9Kb @ slot 480661777: So11=13.19434379, JUPy=2.908396, EPjF=203.229159 (+3202 token accounts, 1 ignored)
 CoinGecko/GeckoTerminal: SOL $57.9679910445 liq $15664640899.68 (OK); JUP $0.1938670152 liq $3102494.57 (OK); USDC $0.9982556857 liq $297125051.22 (OK)
 Plan generation: 6711 ms (Jupiter requests so far: 4)
   contribution: 0.010555475 SOL → min 0.608882 USDC (swap, impact 2 bps)

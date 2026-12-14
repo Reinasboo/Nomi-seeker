@@ -24,6 +24,6 @@ Trust boundaries: phone ↔ API, API ↔ CoinGecko / Jupiter / RPC, wallet app �
 | Cross-network confusion | Server cluster vs app build cluster check disables payments; invoices carry their cluster; devnet badges everywhere | `session.tsx`, pay screen |
 | Excessive priority fees | Compute-unit price cap enforced by the validator | validator test |
 
-Audit 2026-12-12 added: invoice-level submission lock (no double payment), webhook SSRF guard, profile-identity plan invalidation, positional Jupiter swap checks, rate/body limits, schema_migrations RLS, operator-only metrics — see SECURITY_AUDIT.md.
+Additional controls include invoice-level submission locks, webhook destination checks, profile-bound payment plans, positional Jupiter swap validation, API rate and body limits, and operator-only metrics; implementation and regression evidence are in SECURITY_AUDIT.md.
 
 Residual risks: a compromised Nomi server could present a malicious transaction *and* a matching expectation; the phone's allow-list still forbids non-payment instructions and checks merchant/amount against the invoice it displayed, but it trusts the server's signature verdict rather than verifying pinned keys itself, so a full compromise of the invoice signing key and API would allow a forged invoice. Wallet apps remain responsible for their own transaction display. RPC providers are trusted for chain state.

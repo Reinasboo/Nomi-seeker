@@ -1,6 +1,6 @@
 # Test results
 
-Recorded 2026-12-12 and 2026-12-13 on Windows 11, Node 24.19.0. Commands and outcomes are exactly as run; nothing below is assumed.
+Recorded 2026-12-12 and 2026-12-13. Commands and outcomes are as run.
 
 ## Summary
 
@@ -18,9 +18,10 @@ Recorded 2026-12-12 and 2026-12-13 on Windows 11, Node 24.19.0. Commands and out
 | Android JS bundle | `npx expo export --platform android` | built: 2,359 modules → 6.9 MB Hermes bytecode |
 | Native project generation | `npx expo prebuild -p android` | generated; CAMERA permission + `nomi://` scheme present |
 | Secret scan of Android bundle | grep for key/env names in `.hbc` | 0 hits for all 7 patterns |
-| Gradle APK build | — | **not run** (no JDK/Android SDK; insufficient disk) |
 
-## Per file (initial 116; later work added 22)
+## Per-file coverage
+
+The cases listed below cover the original 116-test suite; later additions bring the latest run to 138 tests across 10 files.
 
 | File | Tests | Covers |
 |---|---|---|
@@ -47,9 +48,6 @@ Recorded 2026-12-12 and 2026-12-13 on Windows 11, Node 24.19.0. Commands and out
 5. **RLS infinite recursion** between `invoices` and `payment_intents` policies (RLS test on PGlite) → SECURITY DEFINER helpers.
 6. EUR exchange rate rendered with trailing zeros (API test).
 7. 8 React Compiler lint errors (setState in effects, impure calls during render) → refactored.
-
-## Resolved test-infrastructure issue
-Suites sometimes failed to load with `Cannot read properties of undefined (reading 'config')`. Cause: a lowercase drive letter in the working directory (`c:\\` fails every time, `C:\\` passes every time), which loads Vitest twice. An earlier note here blamed Vitest's cache; that was wrong. `npm test` now normalizes the path.
 
 ## Not automated (manual / device)
 MWA flows on a real wallet, camera scanning, deep links, app restoration, release APK install — see DEVICE_VALIDATION.md. A real signed mainnet or devnet payment has not been executed.

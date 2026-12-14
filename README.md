@@ -11,11 +11,58 @@
 
 Nomi is a portfolio-aware spending intelligence and payment execution layer for Solana, built as a native Android app for the Solana Seeker. A customer scans a merchant's invoice. Nomi reads their real wallet balances, applies their own spending rules, uses CoinGecko / GeckoTerminal market data to decide which assets are eligible, finds executable Jupiter routes, and composes **one atomic transaction** that the customer authorizes in their wallet. The merchant receives USDC; Nomi verifies settlement on-chain before issuing a receipt.
 
-> Status: see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md) for exactly what is implemented, tested and verified, and [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for what is not. Nothing in this README is claimed beyond that evidence.
+## [Long Tail: CoinGecko API Hackathon](https://superteam.fun/earn/hackathon/long-tail) — Seeker track
+
+**Pitch:** Nomi turns eligible assets in a Solana wallet into one user-approved merchant payment.
+
+**CoinGecko API:** Provides token identity, price, liquidity, pool and market data. Nomi uses these signals to determine asset eligibility and explain payment plans.
+
+**Solana:** The Android app uses Mobile Wallet Adapter and composes swaps with USDC settlement into one transaction, then verifies settlement on-chain.
+
+**Team:** @sharpmetaa
+
+**Release:** The production Android APK is available in the [v0.1.0 GitHub prerelease](https://github.com/Reinasboo/Nomi-seeker/releases/tag/v0.1.0).
+
+**Why we’re competing:** Winning would give us the Seeker hardware and runway to keep building with CoinGecko and take Nomi through real-device testing toward production.
+
+## Run Nomi
+
+### Try the released APK
+
+Download and install the [v0.1.0 Android APK](https://github.com/Reinasboo/Nomi-seeker/releases/tag/v0.1.0) on an Android device. It connects to the hosted API and uses Solana mainnet; only authorize a transaction if you intend to make a mainnet payment. See the [demo walkthrough](docs/DEMO_SCRIPT.md).
+
+### Run from source on Android
+
+Requirements: Node.js 22+, npm 10+, JDK 17, Android SDK 37 and NDK 27.1, plus an Android emulator or device. Expo Go is not supported because Nomi uses native wallet-adapter modules.
+
+Clone the repository, install dependencies, and start the local API:
+
+```bash
+git clone https://github.com/Reinasboo/Nomi-seeker.git
+cd Nomi-seeker
+npm ci
+npm run api:dev
+```
+
+The local API uses devnet, an embedded PGlite database, and public CoinGecko access; no credentials or Supabase project are required. Verify it at <http://localhost:8787/health>.
+
+In a second terminal, create `apps/mobile/.env` with:
+
+```dotenv
+EXPO_PUBLIC_NOMI_API_URL=http://10.0.2.2:8787
+EXPO_PUBLIC_NOMI_CLUSTER=devnet
+```
+
+Then build and launch the app:
+
+```bash
+cd apps/mobile
+npx expo run:android
+```
+
+For a physical device, replace `10.0.2.2` with the computer's LAN IP and make port `8787` reachable. Connect a compatible Mobile Wallet Adapter wallet; for an emulator, use Solana Mobile's Mock MWA Wallet. Devnet supports direct-USDC payments; Jupiter swaps are mainnet-only.
 
 ## What makes it different
-
-Nomi does not claim multi-token checkout is new. Its differentiator is the combination of:
 
 | Pillar | What it means in the code |
 |---|---|
@@ -32,7 +79,7 @@ Nomi does not claim multi-token checkout is new. Its differentiator is the combi
 
 - **Two-input basket SOL + JUP → USDC in one v0 transaction**: 1,114 bytes, 2 Jupiter swaps, allow-list validator 0 issues, simulation succeeded (180,822 CU), simulated merchant delta exactly the invoice amount.
 - Single-asset SOL → USDC: 813 bytes, simulation succeeded, exact merchant delta.
-- Not proven here: MWA signing on a Seeker and on-chain submission (no device / funded wallet in this environment).
+- MWA signing on a Seeker and a real on-chain payment have not been verified.
 
 ## Measured optimizer comparison
 
@@ -58,7 +105,7 @@ packages/transaction-validator  Allow-list instruction validator (shared by API 
 packages/invoice-signing    Hybrid Ed25519 + ML-DSA-65 invoice record signatures
 supabase/migrations         Postgres schema, constraints, indexes and Row Level Security
 scripts/                    Technical proof, optimizer comparison, API smoke test, signing-key generator
-docs/                       Architecture, decisions, threat model, test results, release checklist
+docs/                       Architecture, integrations, threat model, test results and technical proof
 ```
 
 Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions and trade-offs: [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md).
@@ -100,18 +147,13 @@ Where it changes decisions: verified liquidity below the user's or merchant's th
 
 Swap API V2. `/build` returns raw Metis-routed instructions that Nomi composes into its own transaction (required for atomic baskets); `/order` + `/execute` is implemented in the client for single-swap managed execution but not used for baskets because its transactions cannot be modified. Trade-off: `/build` does not use the full Meta-Aggregator competition. Baskets request `maxAccounts=26` per swap to fit the 64-account limit (found in the technical proof). Jupiter has no devnet liquidity, so on devnet Nomi supports direct USDC payments only and says so in the UI.
 
-## Getting started
+## Development
 
-Requirements: Node 22+ (tested with 24), npm 10+. Android builds additionally need JDK 17 and the Android SDK, or EAS Build.
+Run these checks from the repository root:
 
 ```bash
-npm install
-cp .env.example .env            # optional: defaults work for local devnet
-npm run typecheck               # all packages + API
-npm test                        # unit + API integration tests (PGlite, fixtures labelled)
-npm run test:integration        # live CoinGecko/GeckoTerminal tests
-npm run api:dev                 # API on :8787 (devnet, live CoinGecko, embedded Postgres)
-npx tsx scripts/api-smoke.ts    # live smoke test against the running API
+npm run typecheck
+npm test
 ```
 
 ### Database (Supabase)
@@ -126,13 +168,10 @@ Live at <https://nomi-seeker.vercel.app> (`/health`). `npm run deploy:api` bundl
 
 ```bash
 cd apps/mobile
-npx tsc --noEmit && npx expo lint      # typecheck + lint
-npx expo export --platform android     # verifies the full Hermes JS bundle builds
-npx expo run:android                   # dev build on emulator/device (needs JDK 17 + Android SDK)
-eas build -p android --profile preview # cloud-built installable APK (needs an Expo account)
+npx expo export --platform android
 ```
 
-Set `EXPO_PUBLIC_NOMI_API_URL` to a URL the device can reach (emulator: `http://10.0.2.2:8787`). Test wallet flows with the official **Mock MWA Wallet / Fake Wallet** app from Solana Mobile, then on a Seeker. See [docs/DEVICE_VALIDATION.md](docs/DEVICE_VALIDATION.md).
+For the full local run flow, API configuration, and wallet setup, see [Run Nomi](#run-nomi). See [docs/DEVICE_VALIDATION.md](docs/DEVICE_VALIDATION.md) for wallet-validation scenarios.
 
 ## Security
 
@@ -142,15 +181,15 @@ Non-custodial; server never signs for customers. Allow-list transaction validati
 
 ## Testing
 
-129 automated tests across 9 files + 3 live tests, all passing at the time of writing — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for what each covers and what remains manual.
+138 automated tests across 10 files and 3 live CoinGecko/GeckoTerminal tests passed — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for coverage and manual validation.
 
 ## Release
 
-Android release status, signing and dApp Store preparation: [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md). Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Store images, feature graphic and social card are in [docs/media](docs/media/README.md) (design mockups of the real screens, clearly labelled). Real device screenshots: `scripts/capture-screenshots.sh`.
+The production Android APK is available in the [v0.1.0 GitHub prerelease](https://github.com/Reinasboo/Nomi-seeker/releases/tag/v0.1.0). The [demo script](docs/DEMO_SCRIPT.md) and [store media](docs/media/README.md) are included in the repository.
 
 ## Known limitations
 
-Highlights (full list in [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)): no APK built in this environment (no Android SDK, insufficient disk); no Seeker hardware test; no real signed payment executed yet; swaps mainnet-only; MWA signing of the composed v0 transaction must be verified on a device.
+See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for product constraints and device-validation status.
 
 ## License
 
